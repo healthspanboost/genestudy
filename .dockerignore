@@ -1,0 +1,10 @@
+# Keep personal data and build cruft out of the image
+*.db
+*.sqlite
+data/
+genome*.txt
+.git
+__pycache__/
+*.egg-info/
+.pytest_cache/
+tests/
