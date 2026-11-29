@@ -1,0 +1,9 @@
+# Never commit personal genetic data
+*.db
+*.sqlite
+data/
+genome*.txt
+!tests/**
+__pycache__/
+*.egg-info/
+.pytest_cache/
