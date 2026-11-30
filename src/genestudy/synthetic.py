@@ -12,30 +12,31 @@ HEADER = """\
 """
 
 # A few well-known SNPs so later features have something real to match.
+# (rsid, chromosome, GRCh37 position, the two real alleles on the plus strand)
 KNOWN = [
-    ("rs762551", "15", 75041917),   # CYP1A2 caffeine metabolism
-    ("rs4988235", "2", 136608646),  # LCT lactase persistence
-    ("rs1801133", "1", 11856378),   # MTHFR C677T
-    ("rs429358", "19", 45411941),   # APOE
-    ("rs7412", "19", 45412079),     # APOE
+    ("rs762551", "15", 75041917, "AC"),   # CYP1A2 caffeine metabolism
+    ("rs4988235", "2", 136608646, "GA"),  # LCT lactase persistence
+    ("rs1801133", "1", 11856378, "GA"),   # MTHFR C677T
+    ("rs429358", "19", 45411941, "TC"),   # APOE
+    ("rs7412", "19", 45412079, "CT"),     # APOE
 ]
 
 
 def generate(path: str | Path, n: int = 1000, seed: int = 0, male: bool = False) -> Path:
     rng = random.Random(seed)
     chroms = [str(i) for i in range(1, 23)] + ["X", "MT"] + (["Y"] if male else [])
-    rows = [(rsid, c, p) for rsid, c, p in KNOWN]
-    rows += [(f"rs{1000000 + i}", rng.choice(chroms), rng.randint(1, 2_000_000_00))
-             for i in range(n - len(KNOWN))]
+    rows = list(KNOWN)
+    for i in range(n - len(KNOWN)):
+        rows.append((f"rs{1000000 + i}", rng.choice(chroms),
+                     rng.randint(1, 200_000_000), "".join(rng.sample("ACGT", 2))))
     path = Path(path)
     with open(path, "w", encoding="utf-8") as f:
         f.write(HEADER)
-        for rsid, chrom, pos in rows:
+        for rsid, chrom, pos, (a, b) in rows:
             haploid = chrom == "MT" or (male and chrom in ("X", "Y"))
             if rng.random() < 0.01:
                 gt = "--"
             else:
-                a, b = rng.sample("ACGT", 2)
                 gt = rng.choice([a, b]) if haploid else rng.choice([a + a, a + b, b + b])
             f.write(f"{rsid}\t{chrom}\t{pos}\t{gt}\n")
     return path

@@ -15,6 +15,15 @@ docker run --rm -v ~/my-genome:/data genestudy import genome.txt --db genome.db
 docker run --rm -v ~/my-genome:/data genestudy lookup rs762551 --db genome.db
 ```
 
+Download the [GWAS Catalog](https://www.ebi.ac.uk/gwas/) (public reference data, ~70 MB) and see matches:
+
+```bash
+docker run --rm -v ~/my-genome:/data genestudy fetch-gwas --ref reference.db
+docker run --rm -v ~/my-genome:/data genestudy matches --trait caffeine
+```
+
+Re-run `fetch-gwas` any time; it only re-downloads when a new Catalog release is out.
+
 No data? Generate a synthetic file:
 
 ```bash
