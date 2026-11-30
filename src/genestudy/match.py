@@ -60,3 +60,62 @@ def find_matches(genome_db: str | Path, reference_db: str | Path,
         copies, note = count_copies(r[1], r[2])
         out.append(Match(r[0], r[1], r[2], copies, note, *r[3:]))
     return out
+
+
+@dataclass
+class ClinVarMatch:
+    rsid: str
+    genotype: str
+    gene: str | None
+    alt_allele: str
+    copies: int          # copies of the ClinVar (alternate) allele
+    significance: str
+    stars: int
+    conditions: str | None
+    variation_id: str | None
+
+
+# Significance terms worth surfacing by default. ClinVar labels some well-known
+# variants only as "risk factor" or "drug response" (e.g. Factor V Leiden).
+NOTABLE = ("pathogenic", "likely pathogenic", "risk factor", "drug response")
+
+
+def is_notable(significance: str) -> bool:
+    s = significance.lower()
+    if s.startswith("conflicting"):
+        return False
+    terms = {t.strip() for part in s.split(";") for t in part.split("/")}
+    terms |= {t.split(",")[0].strip() for t in terms}  # "pathogenic, low penetrance"
+    return bool(terms & set(NOTABLE))
+
+
+def find_clinvar(genome_db: str | Path, reference_db: str | Path, min_stars: int = 1,
+                 notable_only: bool = True, carriers_only: bool = True,
+                 rsid: str | None = None) -> list[ClinVarMatch]:
+    """Variants where the user carries the ClinVar allele. Both are plus strand,
+    so no strand flipping is needed. Defaults to notable significance
+    (see NOTABLE) with at least one review star."""
+    conn = sqlite3.connect(genome_db)
+    conn.execute("ATTACH DATABASE ? AS ref", (str(reference_db),))
+    sql = """
+        SELECT g.rsid, g.genotype, c.gene, c.alt_allele, c.significance,
+               c.stars, c.conditions, c.variation_id, c.ref_allele
+        FROM genotypes g JOIN ref.clinvar_variants c ON c.rsid = g.rsid
+        WHERE g.genotype IS NOT NULL AND c.stars >= ?
+    """
+    params: list = [min_stars]
+    if rsid:
+        sql += " AND g.rsid = ?"; params.append(rsid)
+    sql += " ORDER BY c.stars DESC, g.rsid"
+    out = []
+    for r in conn.execute(sql, params):
+        genotype, alt, ref = r[1], r[3], r[8]
+        if notable_only and not is_notable(r[4] or ""):
+            continue
+        if not set(genotype) <= {ref, alt}:
+            continue  # genotype doesn't fit this record's alleles: skip, don't guess
+        copies = genotype.count(alt)
+        if carriers_only and copies == 0:
+            continue
+        out.append(ClinVarMatch(r[0], genotype, r[2], alt, copies, r[4], r[5], r[6], r[7]))
+    return out

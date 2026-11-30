@@ -5,7 +5,7 @@ import argparse
 
 from pathlib import Path
 
-from . import gwas, match, parser, store, synthetic
+from . import clinvar, gwas, match, parser, store, synthetic
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -30,6 +30,19 @@ def main(argv: list[str] | None = None) -> None:
     fg.add_argument("--ref", default="reference.db")
     fg.add_argument("--file", help="Import an already-downloaded Catalog .zip/.tsv instead")
     fg.add_argument("--force", action="store_true", help="Re-import even if unchanged")
+
+    fc = sub.add_parser("fetch-clinvar", help="Download/refresh ClinVar reference data")
+    fc.add_argument("--ref", default="reference.db")
+    fc.add_argument("--file", help="Import an already-downloaded variant_summary.txt.gz")
+    fc.add_argument("--force", action="store_true")
+
+    cv = sub.add_parser("clinvar", help="Show ClinVar variants you carry")
+    cv.add_argument("--db", default="genome.db")
+    cv.add_argument("--ref", default="reference.db")
+    cv.add_argument("--rsid")
+    cv.add_argument("--min-stars", type=int, default=1)
+    cv.add_argument("--all", action="store_true",
+                    help="Any significance (default: pathogenic, risk factor, drug response)")
 
     m = sub.add_parser("matches", help="Show GWAS associations for your genotypes")
     m.add_argument("--db", default="genome.db")
@@ -61,6 +74,24 @@ def main(argv: list[str] | None = None) -> None:
             updated, n = gwas.fetch(conn, Path(args.ref).parent / ".cache", force=args.force)
             print(f"{'Updated' if updated else 'Already up to date'}: "
                   f"{n} GWAS associations in {args.ref} (release {gwas.current_release(conn)})")
+    elif args.cmd == "fetch-clinvar":
+        conn = clinvar.connect(args.ref)
+        if args.file:
+            n = clinvar.load(conn, Path(args.file))
+            print(f"Imported {n} ClinVar variants into {args.ref}")
+        else:
+            updated, n = clinvar.fetch(conn, Path(args.ref).parent / ".cache", force=args.force)
+            print(f"{'Updated' if updated else 'Already up to date'}: "
+                  f"{n} ClinVar variants in {args.ref} (release {clinvar.current_release(conn)})")
+    elif args.cmd == "clinvar":
+        rows = match.find_clinvar(args.db, args.ref, args.min_stars,
+                                  notable_only=not args.all, rsid=args.rsid)
+        for r in rows:
+            conds = (r.conditions or "").split("|")[:3]
+            print(f"{r.rsid}\t{r.genotype}\t{r.gene or ''}\t{r.alt_allele} x{r.copies}\t"
+                  f"{r.significance}\t{'*' * r.stars}\t{'; '.join(conds)}")
+        print(f"-- {len(rows)} variants. Consumer-chip calls for rare variants are often "
+              "wrong; confirm any finding with a clinical test.")
     elif args.cmd == "matches":
         rows = match.find_matches(args.db, args.ref, args.max_p, args.rsid, args.trait)
         for r in rows[:args.limit]:

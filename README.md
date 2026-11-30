@@ -22,7 +22,16 @@ docker run --rm -v ~/my-genome:/data genestudy fetch-gwas --ref reference.db
 docker run --rm -v ~/my-genome:/data genestudy matches --trait caffeine
 ```
 
-Re-run `fetch-gwas` any time; it only re-downloads when a new Catalog release is out.
+Add [ClinVar](https://www.ncbi.nlm.nih.gov/clinvar/) (clinically classified variants, ~440 MB download):
+
+```bash
+docker run --rm -v ~/my-genome:/data genestudy fetch-clinvar --ref reference.db
+docker run --rm -v ~/my-genome:/data genestudy clinvar
+```
+
+> Consumer chips often mis-call rare variants. Treat any ClinVar finding as a reason to get a clinical test, not as a diagnosis.
+
+Re-run `fetch-gwas` / `fetch-clinvar` any time; it only re-downloads when a new Catalog release is out.
 
 No data? Generate a synthetic file:
 

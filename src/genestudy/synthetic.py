@@ -19,6 +19,8 @@ KNOWN = [
     ("rs1801133", "1", 11856378, "GA"),   # MTHFR C677T
     ("rs429358", "19", 45411941, "TC"),   # APOE
     ("rs7412", "19", 45412079, "CT"),     # APOE
+    ("rs1800562", "6", 26093141, "GA"),   # HFE C282Y hemochromatosis
+    ("rs6025", "1", 169519049, "CT"),     # F5 Factor V Leiden
 ]
 
 
@@ -27,7 +29,8 @@ def generate(path: str | Path, n: int = 1000, seed: int = 0, male: bool = False)
     chroms = [str(i) for i in range(1, 23)] + ["X", "MT"] + (["Y"] if male else [])
     rows = list(KNOWN)
     for i in range(n - len(KNOWN)):
-        rows.append((f"rs{1000000 + i}", rng.choice(chroms),
+        # IDs far beyond dbSNP's range, so random alleles never collide with real SNPs
+        rows.append((f"rs{90_000_000_000 + i}", rng.choice(chroms),
                      rng.randint(1, 200_000_000), "".join(rng.sample("ACGT", 2))))
     path = Path(path)
     with open(path, "w", encoding="utf-8") as f:

@@ -9,15 +9,15 @@ import csv
 import io
 import re
 import sqlite3
-import urllib.request
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterator
 
+from .download import download, remote_release
+
 RELEASE_DIR = "https://ftp.ebi.ac.uk/pub/databases/gwas/releases/latest/"
 ASSOC_FILE = "gwas-catalog-associations_ontology-annotated-full.zip"
-USER_AGENT = "genestudy (open-source; https://github.com/healthspanboost/genestudy)"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS gwas_associations (
@@ -112,15 +112,9 @@ def load(conn: sqlite3.Connection, source: Path, release: str | None = None) -> 
     return n
 
 
-def current_release(conn: sqlite3.Connection) -> str | None:
-    row = conn.execute("SELECT release FROM sources WHERE name='gwas_catalog'").fetchone()
+def current_release(conn: sqlite3.Connection, source: str = "gwas_catalog") -> str | None:
+    row = conn.execute("SELECT release FROM sources WHERE name=?", (source,)).fetchone()
     return row[0] if row else None
-
-
-def remote_release(url: str = RELEASE_DIR + ASSOC_FILE) -> str:
-    req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        return resp.headers.get("Last-Modified", "unknown")
 
 
 def fetch(conn: sqlite3.Connection, cache_dir: Path, force: bool = False) -> tuple[bool, int]:
@@ -130,10 +124,5 @@ def fetch(conn: sqlite3.Connection, cache_dir: Path, force: bool = False) -> tup
     if not force and release == current_release(conn):
         n = conn.execute("SELECT COUNT(*) FROM gwas_associations").fetchone()[0]
         return False, n
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    dest = cache_dir / ASSOC_FILE
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=600) as resp, open(dest, "wb") as out:
-        while chunk := resp.read(1 << 20):
-            out.write(chunk)
+    dest = download(url, cache_dir / ASSOC_FILE)
     return True, load(conn, dest, release)
