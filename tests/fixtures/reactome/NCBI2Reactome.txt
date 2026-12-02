@@ -1,0 +1,40 @@
+3077	R-HSA-917977	https://reactome.org/PathwayBrowser/#/R-HSA-917977	Transferrin endocytosis and recycling	TAS	Homo sapiens
+335	R-HSA-114608	https://reactome.org/PathwayBrowser/#/R-HSA-114608	Platelet degranulation 	TAS	Homo sapiens
+335	R-HSA-1369062	https://reactome.org/PathwayBrowser/#/R-HSA-1369062	ABC transporters in lipid homeostasis	TAS	Homo sapiens
+335	R-HSA-1989781	https://reactome.org/PathwayBrowser/#/R-HSA-1989781	PPARA activates gene expression	TAS	Homo sapiens
+335	R-HSA-2168880	https://reactome.org/PathwayBrowser/#/R-HSA-2168880	Scavenging of heme from plasma	TAS	Homo sapiens
+335	R-HSA-3000471	https://reactome.org/PathwayBrowser/#/R-HSA-3000471	Scavenging by Class B Receptors	TAS	Homo sapiens
+335	R-HSA-3000471	https://reactome.org/PathwayBrowser/#/R-HSA-3000471	Scavenging by Class B Receptors	IEA	Homo sapiens
+335	R-HSA-3000480	https://reactome.org/PathwayBrowser/#/R-HSA-3000480	Scavenging by Class A Receptors	IEA	Homo sapiens
+335	R-HSA-3000480	https://reactome.org/PathwayBrowser/#/R-HSA-3000480	Scavenging by Class A Receptors	TAS	Homo sapiens
+335	R-HSA-381426	https://reactome.org/PathwayBrowser/#/R-HSA-381426	Regulation of Insulin-like Growth Factor (IGF) transport and uptake by Insulin-like Growth Factor Binding Proteins (IGFBPs)	TAS	Homo sapiens
+335	R-HSA-5682113	https://reactome.org/PathwayBrowser/#/R-HSA-5682113	Defective ABCA1 causes TGD	TAS	Homo sapiens
+335	R-HSA-8957275	https://reactome.org/PathwayBrowser/#/R-HSA-8957275	Post-translational protein phosphorylation	TAS	Homo sapiens
+335	R-HSA-8963888	https://reactome.org/PathwayBrowser/#/R-HSA-8963888	Chylomicron assembly	TAS	Homo sapiens
+335	R-HSA-8963896	https://reactome.org/PathwayBrowser/#/R-HSA-8963896	HDL assembly	TAS	Homo sapiens
+335	R-HSA-8963901	https://reactome.org/PathwayBrowser/#/R-HSA-8963901	Chylomicron remodeling	TAS	Homo sapiens
+335	R-HSA-8964011	https://reactome.org/PathwayBrowser/#/R-HSA-8964011	HDL clearance	TAS	Homo sapiens
+335	R-HSA-8964058	https://reactome.org/PathwayBrowser/#/R-HSA-8964058	HDL remodeling	TAS	Homo sapiens
+335	R-HSA-9707616	https://reactome.org/PathwayBrowser/#/R-HSA-9707616	Heme signaling	TAS	Homo sapiens
+335	R-HSA-975634	https://reactome.org/PathwayBrowser/#/R-HSA-975634	Retinoid metabolism and transport	TAS	Homo sapiens
+335	R-HSA-975634	https://reactome.org/PathwayBrowser/#/R-HSA-975634	Retinoid metabolism and transport	IEA	Homo sapiens
+335	R-HSA-977225	https://reactome.org/PathwayBrowser/#/R-HSA-977225	Amyloid fiber formation	TAS	Homo sapiens
+335	R-HSA-9918432	https://reactome.org/PathwayBrowser/#/R-HSA-9918432	Maturation of DENV proteins	TAS	Homo sapiens
+335	R-HSA-9918481	https://reactome.org/PathwayBrowser/#/R-HSA-9918481	Dengue Virus-Host Interactions	TAS	Homo sapiens
+335	R-HSA-9920588	https://reactome.org/PathwayBrowser/#/R-HSA-9920588	Dengue virus activates/modulates innate and adaptive immune responses	TAS	Homo sapiens
+348	R-HSA-1251985	https://reactome.org/PathwayBrowser/#/R-HSA-1251985	Nuclear signaling by ERBB4	TAS	Homo sapiens
+348	R-HSA-3000480	https://reactome.org/PathwayBrowser/#/R-HSA-3000480	Scavenging by Class A Receptors	TAS	Homo sapiens
+348	R-HSA-3000480	https://reactome.org/PathwayBrowser/#/R-HSA-3000480	Scavenging by Class A Receptors	IEA	Homo sapiens
+348	R-HSA-381426	https://reactome.org/PathwayBrowser/#/R-HSA-381426	Regulation of Insulin-like Growth Factor (IGF) transport and uptake by Insulin-like Growth Factor Binding Proteins (IGFBPs)	TAS	Homo sapiens
+348	R-HSA-8864260	https://reactome.org/PathwayBrowser/#/R-HSA-8864260	Transcriptional regulation by the AP-2 (TFAP2) family of transcription factors	TAS	Homo sapiens
+348	R-HSA-8957275	https://reactome.org/PathwayBrowser/#/R-HSA-8957275	Post-translational protein phosphorylation	TAS	Homo sapiens
+348	R-HSA-8963888	https://reactome.org/PathwayBrowser/#/R-HSA-8963888	Chylomicron assembly	TAS	Homo sapiens
+348	R-HSA-8963901	https://reactome.org/PathwayBrowser/#/R-HSA-8963901	Chylomicron remodeling	TAS	Homo sapiens
+348	R-HSA-8964026	https://reactome.org/PathwayBrowser/#/R-HSA-8964026	Chylomicron clearance	IEA	Homo sapiens
+348	R-HSA-8964026	https://reactome.org/PathwayBrowser/#/R-HSA-8964026	Chylomicron clearance	TAS	Homo sapiens
+348	R-HSA-8964058	https://reactome.org/PathwayBrowser/#/R-HSA-8964058	HDL remodeling	TAS	Homo sapiens
+348	R-HSA-9029569	https://reactome.org/PathwayBrowser/#/R-HSA-9029569	NR1H3 & NR1H2 regulate gene expression linked to cholesterol transport and efflux	TAS	Homo sapiens
+348	R-HSA-975634	https://reactome.org/PathwayBrowser/#/R-HSA-975634	Retinoid metabolism and transport	TAS	Homo sapiens
+348	R-HSA-975634	https://reactome.org/PathwayBrowser/#/R-HSA-975634	Retinoid metabolism and transport	IEA	Homo sapiens
+348	R-HSA-977225	https://reactome.org/PathwayBrowser/#/R-HSA-977225	Amyloid fiber formation	TAS	Homo sapiens
+4524	R-HSA-196757	https://reactome.org/PathwayBrowser/#/R-HSA-196757	Metabolism of folate and pterines	TAS	Homo sapiens

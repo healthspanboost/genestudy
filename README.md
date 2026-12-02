@@ -31,7 +31,14 @@ docker run --rm -v ~/my-genome:/data genestudy clinvar
 
 > Consumer chips often mis-call rare variants. Treat any ClinVar finding as a reason to get a clinical test, not as a diagnosis.
 
-Re-run `fetch-gwas` / `fetch-clinvar` any time; it only re-downloads when a new Catalog release is out.
+Add [Reactome](https://reactome.org) pathways (plus NCBI gene info, ~45 MB) to see which biological pathways your findings touch:
+
+```bash
+docker run --rm -v ~/my-genome:/data genestudy fetch-reactome --ref reference.db
+docker run --rm -v ~/my-genome:/data genestudy pathways --category Metabolism
+```
+
+Re-run `fetch-gwas` / `fetch-clinvar` / `fetch-reactome` any time; it only re-downloads when a new Catalog release is out.
 
 No data? Generate a synthetic file:
 

@@ -5,7 +5,7 @@ import argparse
 
 from pathlib import Path
 
-from . import clinvar, gwas, match, parser, store, synthetic
+from . import clinvar, gwas, match, parser, pathways, reactome, store, synthetic
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -43,6 +43,18 @@ def main(argv: list[str] | None = None) -> None:
     cv.add_argument("--min-stars", type=int, default=1)
     cv.add_argument("--all", action="store_true",
                     help="Any significance (default: pathogenic, risk factor, drug response)")
+
+    fr = sub.add_parser("fetch-reactome", help="Download/refresh Reactome pathways + NCBI gene info")
+    fr.add_argument("--ref", default="reference.db")
+    fr.add_argument("--dir", help="Import already-downloaded files from this folder instead")
+    fr.add_argument("--force", action="store_true")
+
+    pw = sub.add_parser("pathways", help="Pathways touched by your GWAS/ClinVar findings")
+    pw.add_argument("--db", default="genome.db")
+    pw.add_argument("--ref", default="reference.db")
+    pw.add_argument("--category", help="Filter by top-level category, e.g. Metabolism")
+    pw.add_argument("--max-p", type=float, default=5e-8)
+    pw.add_argument("--limit", type=int, default=25)
 
     m = sub.add_parser("matches", help="Show GWAS associations for your genotypes")
     m.add_argument("--db", default="genome.db")
@@ -92,6 +104,22 @@ def main(argv: list[str] | None = None) -> None:
                   f"{r.significance}\t{'*' * r.stars}\t{'; '.join(conds)}")
         print(f"-- {len(rows)} variants. Consumer-chip calls for rare variants are often "
               "wrong; confirm any finding with a clinical test.")
+    elif args.cmd == "fetch-reactome":
+        conn = reactome.connect(args.ref)
+        if args.dir:
+            counts = reactome.load(conn, reactome.local_files(Path(args.dir)))
+            print(f"Imported into {args.ref}: {counts}")
+        else:
+            updated, counts = reactome.fetch(conn, Path(args.ref).parent / ".cache", force=args.force)
+            print(f"Updated: {counts}" if updated else
+                  f"Already up to date (release {reactome.current_release(conn)})")
+    elif args.cmd == "pathways":
+        hits = pathways.pathway_hits(args.db, args.ref, args.max_p, args.category)
+        for h in hits[:args.limit]:
+            genes = ", ".join(sorted(h.genes))
+            print(f"{len(h.genes):>3}  {h.top_level} > {h.name}  [{genes}]")
+        print(f"-- {len(hits)} pathways (showing {min(len(hits), args.limit)}). "
+              "Large pathways naturally collect more genes; counts are not enrichment.")
     elif args.cmd == "matches":
         rows = match.find_matches(args.db, args.ref, args.max_p, args.rsid, args.trait)
         for r in rows[:args.limit]:

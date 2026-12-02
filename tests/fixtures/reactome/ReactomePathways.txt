@@ -1,0 +1,65 @@
+R-HSA-5619084	ABC transporter disorders	Homo sapiens
+R-HSA-1369062	ABC transporters in lipid homeostasis	Homo sapiens
+R-HSA-382556	ABC-family protein mediated transport	Homo sapiens
+R-HSA-977225	Amyloid fiber formation	Homo sapiens
+R-HSA-2173782	Binding and Uptake of Ligands by Scavenger Receptors	Homo sapiens
+R-HSA-8953897	Cellular responses to stimuli	Homo sapiens
+R-HSA-2262752	Cellular responses to stress	Homo sapiens
+R-HSA-8963888	Chylomicron assembly	Homo sapiens
+R-HSA-8964026	Chylomicron clearance	Homo sapiens
+R-HSA-8963901	Chylomicron remodeling	Homo sapiens
+R-HSA-5682113	Defective ABCA1 causes TGD	Homo sapiens
+R-HSA-9918487	Dengue Virus Genome Translation and Replication	Homo sapiens
+R-HSA-9839923	Dengue Virus Infection	Homo sapiens
+R-HSA-9918481	Dengue Virus-Host Interactions	Homo sapiens
+R-HSA-9920588	Dengue virus activates/modulates innate and adaptive immune responses	Homo sapiens
+R-HSA-1643685	Disease	Homo sapiens
+R-HSA-5619115	Disorders of transmembrane transporters	Homo sapiens
+R-HSA-74160	Gene expression (Transcription)	Homo sapiens
+R-HSA-212436	Generic Transcription Pathway	Homo sapiens
+R-HSA-8963896	HDL assembly	Homo sapiens
+R-HSA-8964011	HDL clearance	Homo sapiens
+R-HSA-8964058	HDL remodeling	Homo sapiens
+R-HSA-9707616	Heme signaling	Homo sapiens
+R-HSA-109582	Hemostasis	Homo sapiens
+R-HSA-5663205	Infectious disease	Homo sapiens
+R-HSA-917937	Iron uptake and transport	Homo sapiens
+R-HSA-9918432	Maturation of DENV proteins	Homo sapiens
+R-HSA-1430728	Metabolism	Homo sapiens
+R-HSA-6806667	Metabolism of fat-soluble vitamins	Homo sapiens
+R-HSA-196757	Metabolism of folate and pterines	Homo sapiens
+R-HSA-556833	Metabolism of lipids	Homo sapiens
+R-HSA-392499	Metabolism of proteins	Homo sapiens
+R-HSA-196854	Metabolism of vitamins and cofactors	Homo sapiens
+R-HSA-196849	Metabolism of water-soluble vitamins and cofactors	Homo sapiens
+R-HSA-9024446	NR1H2 and NR1H3-mediated signaling	Homo sapiens
+R-HSA-9029569	NR1H3 & NR1H2 regulate gene expression linked to cholesterol transport and efflux	Homo sapiens
+R-HSA-1251985	Nuclear signaling by ERBB4	Homo sapiens
+R-HSA-1989781	PPARA activates gene expression	Homo sapiens
+R-HSA-8963898	Plasma lipoprotein assembly	Homo sapiens
+R-HSA-174824	Plasma lipoprotein assembly, remodeling, and clearance	Homo sapiens
+R-HSA-8964043	Plasma lipoprotein clearance	Homo sapiens
+R-HSA-8963899	Plasma lipoprotein remodeling	Homo sapiens
+R-HSA-76002	Platelet activation, signaling and aggregation	Homo sapiens
+R-HSA-114608	Platelet degranulation 	Homo sapiens
+R-HSA-597592	Post-translational protein modification	Homo sapiens
+R-HSA-8957275	Post-translational protein phosphorylation	Homo sapiens
+R-HSA-73857	RNA Polymerase II Transcription	Homo sapiens
+R-HSA-381426	Regulation of Insulin-like Growth Factor (IGF) transport and uptake by Insulin-like Growth Factor Binding Proteins (IGFBPs)	Homo sapiens
+R-HSA-400206	Regulation of lipid metabolism by PPARalpha	Homo sapiens
+R-HSA-76005	Response to elevated platelet cytosolic Ca2+	Homo sapiens
+R-HSA-975634	Retinoid metabolism and transport	Homo sapiens
+R-HSA-3000480	Scavenging by Class A Receptors	Homo sapiens
+R-HSA-3000471	Scavenging by Class B Receptors	Homo sapiens
+R-HSA-2168880	Scavenging of heme from plasma	Homo sapiens
+R-HSA-9709957	Sensory Perception	Homo sapiens
+R-HSA-162582	Signal Transduction	Homo sapiens
+R-HSA-1236394	Signaling by ERBB4	Homo sapiens
+R-HSA-9006931	Signaling by Nuclear Receptors	Homo sapiens
+R-HSA-9006934	Signaling by Receptor Tyrosine Kinases	Homo sapiens
+R-HSA-8864260	Transcriptional regulation by the AP-2 (TFAP2) family of transcription factors	Homo sapiens
+R-HSA-917977	Transferrin endocytosis and recycling	Homo sapiens
+R-HSA-382551	Transport of small molecules	Homo sapiens
+R-HSA-5653656	Vesicle-mediated transport	Homo sapiens
+R-HSA-9824446	Viral Infection Pathways	Homo sapiens
+R-HSA-2187338	Visual phototransduction	Homo sapiens
