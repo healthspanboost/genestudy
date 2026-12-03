@@ -1,0 +1,89 @@
+from pathlib import Path
+
+from genestudy import clinvar, gwas, parser, reactome, store
+from genestudy.agent.agent import Agent
+from genestudy.agent.providers import Step, ToolCall
+from genestudy.agent.tools import SPECS, Toolbox
+
+FIX = Path(__file__).parent / "fixtures"
+
+
+def _toolbox(tmp_path) -> Toolbox:
+    ref = tmp_path / "ref.db"
+    gwas.load(gwas.connect(ref), FIX / "gwas_sample.tsv", "g-test")
+    clinvar.load(clinvar.connect(ref), FIX / "clinvar_sample.tsv", "c-test")
+    reactome.load(reactome.connect(ref), reactome.local_files(FIX / "reactome"), "r-test")
+    g = store.connect(tmp_path / "genome.db")
+    store.load(g, (parser.parse_line(l) for l in [
+        "rs1800562\t6\t26093141\tAG", "rs7412\t19\t45412079\tCT",
+        "rs429358\t19\t45411941\tTT", "rs762551\t15\t75041917\t--",
+    ])); g.close()
+    return Toolbox(tmp_path / "genome.db", ref)
+
+
+def test_specs_are_strict_schemas():
+    for s in SPECS:
+        p = s["parameters"]
+        assert p["additionalProperties"] is False
+        assert set(p["required"]) <= set(p["properties"])
+
+
+def test_tools(tmp_path):
+    tb = _toolbox(tmp_path)
+    assert "genotype=AG" in tb.lookup_snp("rs1800562") and "HFE" in tb.lookup_snp("rs1800562")
+    assert "no-call" in tb.lookup_snp("rs762551")
+    assert "not on the user's chip" in tb.lookup_snp("rs999")
+    assert "Coronary" in tb.search_trait("coronary", max_p=1)
+    assert "rs1800562" in tb.clinvar_findings()
+    assert "HFE" in tb.gene_info("hfe")
+    assert "gwas_catalog" in tb.data_sources()
+    out, err = tb.run("nope", {})
+    assert err
+    out, err = tb.run("lookup_snp", {"bogus": 1})
+    assert err and "Tool error" in out
+
+
+class ScriptedProvider:
+    """Plays back a fixed sequence of steps, recording what it was sent."""
+    name = "fake"
+
+    def __init__(self, steps):
+        self.steps, self.sent = list(steps), []
+
+    def start(self, system, tools):
+        self.system, self.tools = system, tools
+
+    def add_user(self, text):
+        self.sent.append(("user", text))
+
+    def step(self):
+        return self.steps.pop(0)
+
+    def add_tool_results(self, results):
+        self.sent.append(("tools", [(c.name, out, err) for c, out, err in results]))
+
+
+def test_agent_loop_runs_tools_and_returns_final_text(tmp_path):
+    p = ScriptedProvider([
+        Step("Let me check.", [ToolCall("1", "lookup_snp", {"rsid": "rs1800562"})]),
+        Step("You carry one copy of HFE C282Y."),
+    ])
+    seen = []
+    answer = Agent(p, _toolbox(tmp_path), on_tool=lambda c, o: seen.append(c.name)).ask("HFE?")
+    assert answer == "You carry one copy of HFE C282Y."
+    assert seen == ["lookup_snp"]
+    tool_msg = p.sent[1]
+    assert tool_msg[0] == "tools" and "HFE" in tool_msg[1][0][1]
+
+
+def test_agent_reports_stop(tmp_path):
+    p = ScriptedProvider([Step("partial", stopped="cut off")])
+    assert Agent(p, _toolbox(tmp_path)).ask("q") == "partial\n[cut off]"
+
+
+def test_only_tool_output_reaches_provider(tmp_path):
+    """Privacy: the provider sees the question and tool results, nothing else."""
+    p = ScriptedProvider([Step("", [ToolCall("1", "clinvar_findings", {})]), Step("done")])
+    Agent(p, _toolbox(tmp_path)).ask("anything?")
+    payload = repr(p.sent)
+    assert "rs429358" not in payload  # genotype present in DB but never requested

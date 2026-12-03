@@ -56,6 +56,19 @@ def main(argv: list[str] | None = None) -> None:
     pw.add_argument("--max-p", type=float, default=5e-8)
     pw.add_argument("--limit", type=int, default=25)
 
+    for name, help_ in (("ask", "Ask one question about your genome"),
+                        ("chat", "Interactive conversation about your genome")):
+        a = sub.add_parser(name, help=help_)
+        if name == "ask":
+            a.add_argument("question")
+        a.add_argument("--db", default="genome.db")
+        a.add_argument("--ref", default="reference.db")
+        a.add_argument("--provider", help="anthropic (default), openai or ollama")
+        a.add_argument("--model", help="Model name; default claude-opus-5-5 for anthropic")
+        a.add_argument("--base-url", help="OpenAI-compatible endpoint URL")
+        a.add_argument("--show-data", action="store_true",
+                       help="Print exactly what each tool sends to the LLM")
+
     m = sub.add_parser("matches", help="Show GWAS associations for your genotypes")
     m.add_argument("--db", default="genome.db")
     m.add_argument("--ref", default="reference.db")
@@ -120,6 +133,31 @@ def main(argv: list[str] | None = None) -> None:
             print(f"{len(h.genes):>3}  {h.top_level} > {h.name}  [{genes}]")
         print(f"-- {len(hits)} pathways (showing {min(len(hits), args.limit)}). "
               "Large pathways naturally collect more genes; counts are not enrichment.")
+    elif args.cmd in ("ask", "chat"):
+        from .agent.agent import Agent
+        from .agent.providers import from_config
+        from .agent.tools import Toolbox
+
+        def show(call, out):
+            print(f"  [tool] {call.name}({call.args})", flush=True)
+            if args.show_data:
+                print("    " + out.replace("\n", "\n    "), flush=True)
+
+        agent = Agent(from_config(args.provider, args.model, args.base_url),
+                      Toolbox(Path(args.db), Path(args.ref)), on_tool=show)
+        if args.cmd == "ask":
+            print(agent.ask(args.question))
+        else:
+            print("Ask about your genome. Ctrl-D or 'exit' to quit.")
+            while True:
+                try:
+                    q = input("\n> ").strip()
+                except (EOFError, KeyboardInterrupt):
+                    break
+                if q.lower() in ("exit", "quit"):
+                    break
+                if q:
+                    print("\n" + agent.ask(q))
     elif args.cmd == "matches":
         rows = match.find_matches(args.db, args.ref, args.max_p, args.rsid, args.trait)
         for r in rows[:args.limit]:

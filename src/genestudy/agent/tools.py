@@ -1,0 +1,190 @@
+"""Local tools the agent may call. Each returns compact text for the LLM."""
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable
+
+from .. import match, pathways
+
+MAX_ROWS = 30
+
+
+def _obj(props: dict, required: list[str]) -> dict:
+    return {"type": "object", "properties": props, "required": required,
+            "additionalProperties": False}
+
+
+# Provider-neutral tool specs (JSON Schema). Adapters translate these.
+SPECS: list[dict[str, Any]] = [
+    {
+        "name": "lookup_snp",
+        "description": "The user's genotype at one SNP plus everything the reference data says "
+                       "about it: GWAS associations, ClinVar classifications, and the gene.",
+        "parameters": _obj({"rsid": {"type": "string", "description": "e.g. rs762551"}}, ["rsid"]),
+    },
+    {
+        "name": "search_trait",
+        "description": "Find the user's SNPs associated with a trait or condition (GWAS Catalog, "
+                       "genome-wide significant by default) and any ClinVar variants they carry "
+                       "for matching conditions. Use plain trait words, e.g. 'caffeine', 'lactose', "
+                       "'LDL cholesterol', 'type 2 diabetes'.",
+        "parameters": _obj({
+            "query": {"type": "string"},
+            "max_p": {"type": "number", "description": "P-value cutoff; default 5e-8"},
+        }, ["query"]),
+    },
+    {
+        "name": "clinvar_findings",
+        "description": "ClinVar variants the user carries that are classified pathogenic, likely "
+                       "pathogenic, risk factor or drug response (conflicting ones excluded).",
+        "parameters": _obj({
+            "min_stars": {"type": "integer", "description": "ClinVar review stars 0-4; default 1"},
+        }, []),
+    },
+    {
+        "name": "pathways",
+        "description": "Reactome pathways touched by genes where the user carries risk or ClinVar "
+                       "alleles. Counts are not enrichment: large pathways collect more genes.",
+        "parameters": _obj({
+            "category": {"type": "string",
+                         "description": "Optional top-level category, e.g. 'Metabolism'"},
+        }, []),
+    },
+    {
+        "name": "gene_info",
+        "description": "Description of a gene and the user's findings within it.",
+        "parameters": _obj({"symbol": {"type": "string", "description": "e.g. MTHFR"}}, ["symbol"]),
+    },
+    {
+        "name": "data_sources",
+        "description": "Which reference databases are loaded, their release dates and sizes.",
+        "parameters": _obj({}, []),
+    },
+]
+
+
+def _table(header: list[str], rows: list[list[Any]], total: int | None = None) -> str:
+    if not rows:
+        return "No results."
+    fmt = lambda v: "" if v is None else (f"{v:.2g}" if isinstance(v, float) else str(v))
+    lines = ["\t".join(header)] + ["\t".join(fmt(v) for v in r) for r in rows[:MAX_ROWS]]
+    total = len(rows) if total is None else total
+    if total > MAX_ROWS:
+        lines.append(f"... {total - MAX_ROWS} more not shown (strongest first).")
+    return "\n".join(lines)
+
+
+def _first(conds: str | None, n: int = 3) -> str:
+    items = [c for c in (conds or "").split("|") if c and c != "not provided"]
+    return "; ".join(items[:n])
+
+
+@dataclass
+class Toolbox:
+    genome_db: Path
+    reference_db: Path
+
+    def _conn(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.genome_db)
+        conn.execute("ATTACH DATABASE ? AS ref", (str(self.reference_db),))
+        return conn
+
+    def _tables(self) -> set[str]:
+        with self._conn() as c:
+            return {r[0] for r in c.execute("SELECT name FROM ref.sqlite_master WHERE type='table'")}
+
+    # --- tools -----------------------------------------------------------
+    def lookup_snp(self, rsid: str) -> str:
+        rsid = rsid.strip().lower()
+        with self._conn() as c:
+            g = c.execute("SELECT chromosome, position, genotype FROM genotypes WHERE rsid=?",
+                          (rsid,)).fetchone()
+        if not g:
+            return f"{rsid} is not on the user's chip."
+        out = [f"{rsid} chr{g[0]}:{g[1]} genotype={g[2] or 'no-call'}"]
+        if g[2] is None:
+            return out[0]
+        gw = match.find_matches(self.genome_db, self.reference_db, max_p=1.0, rsid=rsid)
+        out.append("GWAS associations:\n" + _table(
+            ["trait", "risk_allele", "copies", "or_beta", "p", "gene", "pmid", "note"],
+            [[m.trait, m.risk_allele, m.copies, m.or_beta, m.p_value, m.gene, m.pubmed_id,
+              m.strand_note] for m in gw]))
+        cv = match.find_clinvar(self.genome_db, self.reference_db, min_stars=0,
+                                notable_only=False, carriers_only=False, rsid=rsid)
+        out.append("ClinVar:\n" + _table(
+            ["gene", "alt_allele", "copies", "significance", "stars", "conditions"],
+            [[v.gene, v.alt_allele, v.copies, v.significance, v.stars, _first(v.conditions)]
+             for v in cv]))
+        return "\n\n".join(out)
+
+    def search_trait(self, query: str, max_p: float = 5e-8) -> str:
+        gw = match.find_matches(self.genome_db, self.reference_db, max_p=max_p, trait_like=query)
+        seen, rows = set(), []
+        for m in gw:
+            key = (m.rsid, m.trait)
+            if key not in seen:
+                seen.add(key)
+                rows.append([m.rsid, m.genotype, m.risk_allele, m.copies, m.trait, m.gene,
+                             m.or_beta, m.p_value, m.pubmed_id, m.strand_note])
+        parts = ["GWAS (copies = how many risk alleles the user has):\n" + _table(
+            ["rsid", "genotype", "risk_allele", "copies", "trait", "gene", "or_beta", "p",
+             "pmid", "note"], rows)]
+        cv = [v for v in match.find_clinvar(self.genome_db, self.reference_db)
+              if query.lower() in (v.conditions or "").lower()]
+        parts.append("ClinVar variants carried for matching conditions:\n" + _table(
+            ["rsid", "genotype", "gene", "copies", "significance", "stars", "conditions"],
+            [[v.rsid, v.genotype, v.gene, v.copies, v.significance, v.stars,
+              _first(v.conditions)] for v in cv]))
+        return "\n\n".join(parts)
+
+    def clinvar_findings(self, min_stars: int = 1) -> str:
+        cv = match.find_clinvar(self.genome_db, self.reference_db, min_stars=min_stars)
+        return ("Consumer-chip calls for rare variants are often false positives; "
+                "these need clinical confirmation.\n" + _table(
+                    ["rsid", "genotype", "gene", "alt_allele", "copies", "significance", "stars",
+                     "conditions"],
+                    [[v.rsid, v.genotype, v.gene, v.alt_allele, v.copies, v.significance,
+                      v.stars, _first(v.conditions)] for v in cv]))
+
+    def pathways(self, category: str | None = None) -> str:
+        if "pathways" not in self._tables():
+            return "Reactome data not loaded (run: genestudy fetch-reactome)."
+        hits = pathways.pathway_hits(self.genome_db, self.reference_db, top_level=category)
+        return _table(["genes", "category", "pathway", "gene_symbols"],
+                      [[len(h.genes), h.top_level, h.name, ", ".join(sorted(h.genes))]
+                       for h in hits])
+
+    def gene_info(self, symbol: str) -> str:
+        symbol = symbol.strip().upper()
+        out = []
+        if "genes" in self._tables():
+            with self._conn() as c:
+                g = c.execute("SELECT description, gene_type FROM ref.genes WHERE symbol=?",
+                              (symbol,)).fetchone()
+            out.append(f"{symbol}: {g[0]} ({g[1]})" if g else f"{symbol}: no description loaded")
+        findings = pathways.finding_genes(self.genome_db, self.reference_db).get(symbol, set())
+        out.append(f"User's SNPs with risk/ClinVar alleles in {symbol}: "
+                   + (", ".join(sorted(findings)) or "none")
+                   + ". Use lookup_snp for details.")
+        return "\n".join(out)
+
+    def data_sources(self) -> str:
+        with self._conn() as c:
+            rows = c.execute("SELECT name, release, fetched_at, row_count FROM ref.sources").fetchall()
+            n = c.execute("SELECT COUNT(*) FROM genotypes").fetchone()[0]
+        return f"User genotypes: {n} SNPs\n" + _table(["source", "release", "fetched", "rows"],
+                                                       [list(r) for r in rows])
+
+    # --- dispatch --------------------------------------------------------
+    def run(self, name: str, args: dict[str, Any]) -> tuple[str, bool]:
+        """Execute a tool. Returns (text, is_error)."""
+        fn: Callable[..., str] | None = getattr(self, name, None) \
+            if name in {s["name"] for s in SPECS} else None
+        if fn is None:
+            return f"Unknown tool {name!r}.", True
+        try:
+            return fn(**args), False
+        except Exception as e:  # report to the model rather than crash the chat
+            return f"Tool error: {type(e).__name__}: {e}", True

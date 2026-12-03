@@ -7,6 +7,9 @@ license = "MIT"
 dependencies = []
 
 [project.optional-dependencies]
+claude = ["anthropic>=2.16"]
+openai = ["openai>=1.40"]
+all = ["anthropic>=2.16", "openai>=1.40"]
 dev = ["pytest"]
 
 [project.scripts]

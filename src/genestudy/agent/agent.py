@@ -1,0 +1,54 @@
+"""The agent loop: provider-agnostic, tools run locally."""
+from __future__ import annotations
+
+from typing import Callable
+
+from .providers import Provider, ToolCall
+from .tools import SPECS, Toolbox
+
+SYSTEM_PROMPT = """\
+You help a person understand their own genome, from their 23andMe raw data.
+
+You can only see their data through the tools provided. Call tools to look things up;
+never guess a genotype or a finding you have not retrieved.
+
+How to answer:
+- Be accurate about evidence strength. GWAS associations are statistical and usually
+  small (an odds ratio of 1.1-1.3 is a slight shift, not a destiny). Say so plainly.
+  OR/beta values: an odds ratio is usually given with a CI like "[1.1-1.3]"; a beta
+  with units like "unit increase". Don't treat a beta as a ratio.
+- ClinVar "pathogenic" findings from consumer chips are often false positives. Always
+  recommend confirmation by a clinical-grade test before acting on one.
+- "copies" is how many of the reported risk/variant alleles the person carries
+  (0, 1 or 2). A note about strand means the match is uncertain; say so.
+- Cite your sources: PubMed IDs (PMID) for GWAS, ClinVar for clinical variants.
+- This is educational information, not a diagnosis or medical advice. For anything
+  with health consequences, suggest discussing it with a doctor or genetic counselor.
+- Keep answers short and plain-spoken. Lead with the answer, then the evidence.
+"""
+
+MAX_STEPS = 12
+
+
+class Agent:
+    def __init__(self, provider: Provider, toolbox: Toolbox,
+                 on_tool: Callable[[ToolCall, str], None] | None = None):
+        self.provider, self.toolbox, self.on_tool = provider, toolbox, on_tool
+        provider.start(SYSTEM_PROMPT, SPECS)
+
+    def ask(self, question: str) -> str:
+        self.provider.add_user(question)
+        for _ in range(MAX_STEPS):
+            step = self.provider.step()
+            if step.stopped:
+                return (step.text + f"\n[{step.stopped}]").strip()
+            if not step.tool_calls:
+                return step.text
+            results = []
+            for call in step.tool_calls:
+                out, err = self.toolbox.run(call.name, call.args)
+                if self.on_tool:
+                    self.on_tool(call, out)
+                results.append((call, out, err))
+            self.provider.add_tool_results(results)
+        return "[Stopped: too many tool calls for one question.]"

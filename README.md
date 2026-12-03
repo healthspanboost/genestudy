@@ -40,6 +40,24 @@ docker run --rm -v ~/my-genome:/data genestudy pathways --category Metabolism
 
 Re-run `fetch-gwas` / `fetch-clinvar` / `fetch-reactome` any time; it only re-downloads when a new Catalog release is out.
 
+## Ask questions (AI agent)
+
+The agent answers in plain language by calling local tools. Only your question and the few rows those tools return are sent to the LLM; your genome file never is. Add `--show-data` to see exactly what is sent.
+
+With Claude (default):
+
+```bash
+docker run --rm -it -e ANTHROPIC_API_KEY -v ~/my-genome:/data genestudy chat
+```
+
+Fully local with [Ollama](https://ollama.com) (nothing leaves your machine):
+
+```bash
+docker run --rm -it -v ~/my-genome:/data genestudy chat --provider ollama --model llama3.1 --base-url http://host.docker.internal:11434/v1
+```
+
+Any other OpenAI-compatible endpoint: `--provider openai --model <name> --base-url <url>` with `OPENAI_API_KEY` set.
+
 No data? Generate a synthetic file:
 
 ```bash
@@ -49,7 +67,7 @@ docker run --rm -v ~/my-genome:/data genestudy synthetic sample.txt
 ## Without Docker
 
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[all,dev]"
 genestudy --help
 pytest
 ```
