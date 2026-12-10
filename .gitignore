@@ -8,3 +8,6 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 .cache/
+# API logs contain genome-derived data
+*.jsonl
+logs/

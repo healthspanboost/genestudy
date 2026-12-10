@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sqlite3
 import sys
 
@@ -84,6 +85,9 @@ def _main(argv: list[str] | None = None) -> None:
         a.add_argument("--provider", help="anthropic (default), openai or ollama")
         a.add_argument("--model", help="Model name; default claude-opus-5-5 for anthropic")
         a.add_argument("--base-url", help="OpenAI-compatible endpoint URL")
+        a.add_argument("--log", default=os.environ.get("GENESTUDY_LOG"),
+                       help="Append every API request/response to this JSONL file "
+                            "(contains genome-derived data; keep it private)")
         a.add_argument("--show-data", action="store_true",
                        help="Print exactly what each tool sends to the LLM")
 
@@ -205,7 +209,12 @@ def _run(args: argparse.Namespace) -> None:
             raise SystemExit(2)
         for m in toolbox.missing_sources():
             print(f"Note: {m}. Answers will be limited until it is.", file=sys.stderr)
-        agent = Agent(from_config(args.provider, args.model, args.base_url), toolbox, on_tool=show)
+        provider = from_config(args.provider, args.model, args.base_url)
+        if args.log:
+            from .agent.log import ApiLog
+            provider.log = ApiLog(args.log)
+            print(f"Logging API traffic to {args.log}", file=sys.stderr)
+        agent = Agent(provider, toolbox, on_tool=show)
         if args.cmd == "ask":
             print(agent.ask(args.question))
         else:

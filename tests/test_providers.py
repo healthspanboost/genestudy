@@ -61,3 +61,42 @@ def test_openai_adapter():
     bad = NS(id="c2", function=NS(name="lookup_snp", arguments="{not json"))
     rec.response = NS(choices=[NS(finish_reason="tool_calls", message=NS(content="", tool_calls=[bad]))])
     assert "__invalid_json__" in p.step().tool_calls[0].args
+
+
+def test_api_log(tmp_path):
+    pytest.importorskip("anthropic")
+    import json
+    from genestudy.agent.log import ApiLog
+
+    p = AnthropicProvider(api_key="test")
+    p.log = ApiLog(tmp_path / "logs" / "api.jsonl")
+    resp1 = NS(stop_reason="tool_use", content=[
+        NS(type="tool_use", id="tu1", name="lookup_snp", input={"rsid": "rs1"})])
+    rec = Recorder(resp1)
+    p.client = NS(beta=NS(messages=rec))
+    p.start("sys", SPECS)
+    p.add_user("question 1")
+    step = p.step()
+    p.add_tool_results([(step.tool_calls[0], "tool rows", False)])
+    rec.response = NS(stop_reason="end_turn", content=[NS(type="text", text="answer")])
+    p.step()
+
+    def boom(**kw):
+        raise RuntimeError("network down")
+    p.client = NS(beta=NS(messages=NS(create=boom)))
+    p.add_user("question 2")
+    with pytest.raises(RuntimeError):
+        p.step()
+
+    lines = [json.loads(l) for l in (tmp_path / "logs" / "api.jsonl").read_text().splitlines()]
+    assert [l["event"] for l in lines] == ["start", "request", "response", "request", "response",
+                                           "request", "error"]
+    assert len({l["session"] for l in lines}) == 1
+    assert lines[0]["system"] == "sys" and lines[0]["model"] == "claude-opus-5-5"
+    # each request carries only new messages: no repeated history
+    assert lines[1]["messages"] == [{"role": "user", "content": "question 1"}]
+    assert lines[3]["messages"][0]["content"][0]["content"] == "tool rows"
+    assert len(lines[3]["messages"]) == 1
+    assert lines[5]["messages"] == [{"role": "user", "content": "question 2"}]
+    assert "network down" in lines[6]["error"]
+    assert lines[1]["params"]["output_config"] == {"effort": "medium"}

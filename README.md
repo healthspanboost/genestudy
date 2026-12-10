@@ -71,6 +71,8 @@ Fully local with [Ollama](https://ollama.com) (nothing leaves your machine):
 docker run --rm -it -v ~/my-genome:/data genestudy chat --provider ollama --model llama3.1 --base-url http://host.docker.internal:11434/v1
 ```
 
+To keep a record of every request and response sent to the LLM (with token usage), add `--log /data/logs/api.jsonl` or set `GENESTUDY_LOG`. One JSON line per event; the file contains genome-derived data, so keep it private.
+
 Any other OpenAI-compatible endpoint: `--provider openai --model <name> --base-url <url>` with `OPENAI_API_KEY` set.
 
 No data? Generate a synthetic file:

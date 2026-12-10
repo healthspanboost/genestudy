@@ -37,12 +37,35 @@ class Provider(Protocol):
     def add_tool_results(self, results: list[tuple[ToolCall, str, bool]]) -> None: ...
 
 
+class _Logged:
+    """Logging shared by the adapters: each API call records only the messages added since
+    the previous call (no repeated history), then the full response."""
+    log = None  # ApiLog | None, set by the caller
+    _logged = 0
+
+    def _log(self, event: str, **data) -> None:
+        if self.log:
+            self.log.write(event, provider=self.name, model=self.model, **data)
+
+    def _call(self, create, **kwargs):
+        self._log("request", messages=self.messages[self._logged:],
+                  params={k: v for k, v in kwargs.items()
+                          if k not in ("messages", "system", "tools")})
+        try:
+            resp = create(**kwargs)
+        except Exception as e:
+            self._log("error", error=f"{type(e).__name__}: {e}")
+            raise
+        self._log("response", response=resp)
+        return resp
+
+
 # Claude models that accept server-side refusal fallbacks (`fallbacks="default"`).
 _FALLBACK_MODELS = ("claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5",
                     "claude-fable-5-2", "claude-fable-5-1")
 
 
-class AnthropicProvider:
+class AnthropicProvider(_Logged):
     name = "anthropic"
 
     def __init__(self, model: str = "claude-opus-5-5", effort: str = "medium",
@@ -58,6 +81,7 @@ class AnthropicProvider:
         self.system = system
         self.tools = [{"name": t["name"], "description": t["description"],
                        "input_schema": t["parameters"], "strict": True} for t in tools]
+        self._log("start", system=system, tools=self.tools)
 
     def add_user(self, text: str) -> None:
         self.messages.append({"role": "user", "content": text})
@@ -71,9 +95,10 @@ class AnthropicProvider:
         )
         if self.model in _FALLBACK_MODELS:
             kwargs.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
-        resp = self.client.beta.messages.create(**kwargs)
+        resp = self._call(self.client.beta.messages.create, **kwargs)
         # Append the full content (thinking/tool_use blocks must be passed back unchanged).
         self.messages.append({"role": "assistant", "content": resp.content})
+        self._logged = len(self.messages)  # the response is already logged in full
         text = "".join(b.text for b in resp.content if b.type == "text")
         if resp.stop_reason == "refusal":
             return Step(text, stopped="The model declined to answer this request.")
@@ -88,7 +113,7 @@ class AnthropicProvider:
             for c, out, err in results]})
 
 
-class OpenAICompatProvider:
+class OpenAICompatProvider(_Logged):
     name = "openai-compatible"
 
     def __init__(self, model: str, base_url: str | None = None, api_key: str | None = None,
@@ -105,14 +130,16 @@ class OpenAICompatProvider:
         self.tools = [{"type": "function", "function": {
             "name": t["name"], "description": t["description"], "parameters": t["parameters"]}}
             for t in tools]
+        self._log("start", system=system, tools=self.tools)
+        self._logged = 1  # system message logged above
 
     def add_user(self, text: str) -> None:
         self.messages.append({"role": "user", "content": text})
 
     def step(self) -> Step:
-        resp = self.client.chat.completions.create(
-            model=self.model, messages=self.messages, tools=self.tools,
-            max_tokens=self.max_tokens)
+        resp = self._call(self.client.chat.completions.create,
+                          model=self.model, messages=self.messages, tools=self.tools,
+                          max_tokens=self.max_tokens)
         choice = resp.choices[0]
         msg = choice.message
         entry: dict[str, Any] = {"role": "assistant", "content": msg.content or ""}
@@ -128,6 +155,7 @@ class OpenAICompatProvider:
                     args = {"__invalid_json__": tc.function.arguments}
                 calls.append(ToolCall(tc.id, tc.function.name, args))
         self.messages.append(entry)
+        self._logged = len(self.messages)
         if choice.finish_reason == "length":
             return Step(msg.content or "", stopped="The answer was cut off (length limit).")
         return Step(msg.content or "", calls)
