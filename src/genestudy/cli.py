@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import argparse
+import sqlite3
 import sys
 
 from pathlib import Path
 
-from . import clinvar, cofactors, enzymes, gwas, match, parser, pathways, reactions, reactome, store, synthetic
+from . import clinvar, cofactors, enzymes, files, gwas, match, parser, pathways, reactions, reactome, store, synthetic
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -92,6 +93,21 @@ def main(argv: list[str] | None = None) -> None:
     m.add_argument("--limit", type=int, default=50)
 
     args = ap.parse_args(argv)
+    try:
+        _run(args)
+    except sqlite3.OperationalError as e:
+        if "unable to open database file" not in str(e):
+            raise
+        writes = args.cmd.startswith("fetch-") or args.cmd == "import"
+        found = [m for m in (files.diagnose(getattr(args, a), label, writes)
+                             for a, label in (("db", "Genome database"), ("ref", "Reference database"))
+                             if getattr(args, a, None)) if m]
+        print("Can't open a database file.\n- " + "\n- ".join(
+            found or [f"{e} (current folder: {Path.cwd()})"]), file=sys.stderr)
+        raise SystemExit(2)
+
+
+def _run(args: argparse.Namespace) -> None:
     if args.cmd == "import":
         conn = store.connect(args.db)
         n = store.load(conn, parser.parse_file(args.raw_file))

@@ -15,6 +15,8 @@ docker run --rm -v ~/my-genome:/data genestudy import genome.txt --db genome.db
 docker run --rm -v ~/my-genome:/data genestudy lookup rs762551 --db genome.db
 ```
 
+On Linux, add `--user $(id -u):$(id -g)` to each `docker run` so the container can write to your folder, and make sure the folder exists first (Docker creates a missing one owned by root). If a command can't open a database it says why: the path, owner and fix.
+
 Download the [GWAS Catalog](https://www.ebi.ac.uk/gwas/) (public reference data, ~70 MB) and see matches:
 
 ```bash

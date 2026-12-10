@@ -1,13 +1,12 @@
 """Local tools the agent may call. Each returns compact text for the LLM."""
 from __future__ import annotations
 
-import os
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from .. import cofactors, enzymes, match, pathways, reactions
+from .. import cofactors, enzymes, files, match, pathways, reactions
 
 MAX_ROWS = 30
 
@@ -126,12 +125,8 @@ class Toolbox:
                 where = f" (current folder: {Path.cwd()})"
                 problems.append(f"{label} not found: {p}{where}. Pass --db/--ref, or {fix}.")
                 continue
-            if not os.access(p, os.R_OK):
-                st = p.stat()
-                problems.append(
-                    f"{label} not readable: {p} (owner uid {st.st_uid}, mode "
-                    f"{oct(st.st_mode & 0o777)}; running as uid {os.getuid()}). In Docker, run "
-                    f"with --user $(id -u):$(id -g), or make the file readable (chmod a+r).")
+            if msg := files.diagnose(p, label):
+                problems.append(msg)
                 continue
             try:
                 with sqlite3.connect(f"{p.as_uri()}?mode=ro", uri=True) as c:
