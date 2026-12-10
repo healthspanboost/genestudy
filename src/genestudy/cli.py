@@ -7,10 +7,12 @@ import sys
 
 from pathlib import Path
 
+from .download import DownloadError
+
 from . import clinvar, cofactors, enzymes, files, gwas, match, parser, pathways, reactions, reactome, store, synthetic
 
 
-def main(argv: list[str] | None = None) -> None:
+def _main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="genestudy")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -158,11 +160,21 @@ def _run(args: argparse.Namespace) -> None:
             print(f"Imported into {args.ref}: {counts}")
         else:
             cache = Path(args.ref).parent / ".cache"
-            for mod, c in ((reactome, conn), (reactions, rconn),
-                           (cofactors, cofactors.connect(args.ref))):
-                updated, counts = mod.fetch(c, cache, force=args.force)
-                print(f"Updated: {counts}" if updated else
-                      f"Already up to date (release {mod.current_release(c)})")
+            failed = []
+            for label, mod, c in (("pathways", reactome, conn), ("reactions", reactions, rconn),
+                                  ("cofactors", cofactors, cofactors.connect(args.ref))):
+                try:
+                    updated, counts = mod.fetch(c, cache, force=args.force)
+                except DownloadError as e:
+                    failed.append(label)
+                    print(f"{label}: FAILED\n  {e}", file=sys.stderr)
+                    continue
+                print(f"{label}: " + (f"updated {counts}" if updated else
+                      f"already up to date (release {mod.current_release(c)})"))
+            if failed:
+                print(f"Skipped: {', '.join(failed)}. Everything else is usable; "
+                      "the agent works without these.", file=sys.stderr)
+                sys.exit(1)
     elif args.cmd == "cofactor":
         print(cofactors.format_uses(*cofactors.uses(cofactors.connect(args.ref), args.nutrient,
                                                     args.pathway)))
@@ -218,6 +230,14 @@ def _run(args: argparse.Namespace) -> None:
                   f"{r.trait}\t{r.gene or ''}\tOR/beta={r.or_beta}\tp={r.p_value:.0e}\t"
                   f"PMID:{r.pubmed_id}" + (f"\t[{r.strand_note}]" if r.strand_note else ""))
         print(f"-- {len(rows)} associations (showing {min(len(rows), args.limit)})")
+
+
+def main(argv: list[str] | None = None) -> None:
+    try:
+        _main(argv)
+    except DownloadError as e:
+        print(e, file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
