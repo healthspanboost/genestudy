@@ -5,7 +5,7 @@ import argparse
 
 from pathlib import Path
 
-from . import clinvar, gwas, match, parser, pathways, reactome, store, synthetic
+from . import clinvar, gwas, match, parser, pathways, reactions, reactome, store, synthetic
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -44,7 +44,8 @@ def main(argv: list[str] | None = None) -> None:
     cv.add_argument("--all", action="store_true",
                     help="Any significance (default: pathogenic, risk factor, drug response)")
 
-    fr = sub.add_parser("fetch-reactome", help="Download/refresh Reactome pathways + NCBI gene info")
+    fr = sub.add_parser("fetch-reactome",
+                        help="Download/refresh Reactome pathways and reactions, NCBI + HGNC gene info")
     fr.add_argument("--ref", default="reference.db")
     fr.add_argument("--dir", help="Import already-downloaded files from this folder instead")
     fr.add_argument("--force", action="store_true")
@@ -55,6 +56,10 @@ def main(argv: list[str] | None = None) -> None:
     pw.add_argument("--category", help="Filter by top-level category, e.g. Metabolism")
     pw.add_argument("--max-p", type=float, default=5e-8)
     pw.add_argument("--limit", type=int, default=25)
+
+    tr = sub.add_parser("trace", help="Follow a molecule through its metabolic reactions")
+    tr.add_argument("molecule", help="Name or abbreviation, e.g. 'alpha-linolenic acid' or ALA")
+    tr.add_argument("--ref", default="reference.db")
 
     for name, help_ in (("ask", "Ask one question about your genome"),
                         ("chat", "Interactive conversation about your genome")):
@@ -119,13 +124,19 @@ def main(argv: list[str] | None = None) -> None:
               "wrong; confirm any finding with a clinical test.")
     elif args.cmd == "fetch-reactome":
         conn = reactome.connect(args.ref)
+        rconn = reactions.connect(args.ref)
         if args.dir:
             counts = reactome.load(conn, reactome.local_files(Path(args.dir)))
+            counts |= reactions.load(rconn, reactions.local_files(Path(args.dir)))
             print(f"Imported into {args.ref}: {counts}")
         else:
-            updated, counts = reactome.fetch(conn, Path(args.ref).parent / ".cache", force=args.force)
-            print(f"Updated: {counts}" if updated else
-                  f"Already up to date (release {reactome.current_release(conn)})")
+            cache = Path(args.ref).parent / ".cache"
+            for mod, c in ((reactome, conn), (reactions, rconn)):
+                updated, counts = mod.fetch(c, cache, force=args.force)
+                print(f"Updated: {counts}" if updated else
+                      f"Already up to date (release {mod.current_release(c)})")
+    elif args.cmd == "trace":
+        print(reactions.format_trace(reactions.trace(reactions.connect(args.ref), args.molecule)))
     elif args.cmd == "pathways":
         hits = pathways.pathway_hits(args.db, args.ref, args.max_p, args.category)
         for h in hits[:args.limit]:

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from .. import match, pathways
+from .. import match, pathways, reactions
 
 MAX_ROWS = 30
 
@@ -51,6 +51,16 @@ SPECS: list[dict[str, Any]] = [
             "category": {"type": "string",
                          "description": "Optional top-level category, e.g. 'Metabolism'"},
         }, []),
+    },
+    {
+        "name": "trace_metabolism",
+        "description": "Follow a molecule step by step through its metabolic reactions (Reactome): "
+                       "each step's inputs -> outputs, the enzyme genes that catalyse it, and "
+                       "cofactors. Stays within the pathway(s) that use the starting molecule and "
+                       "lists where products go next; trace a product to continue. Accepts names "
+                       "or Reactome abbreviations, e.g. 'alpha-linolenic acid', 'ALA', 'EPA', "
+                       "'linoleic acid'. Use for 'how does my body process X' questions.",
+        "parameters": _obj({"molecule": {"type": "string"}}, ["molecule"]),
     },
     {
         "name": "gene_info",
@@ -155,6 +165,12 @@ class Toolbox:
         return _table(["genes", "category", "pathway", "gene_symbols"],
                       [[len(h.genes), h.top_level, h.name, ", ".join(sorted(h.genes))]
                        for h in hits])
+
+    def trace_metabolism(self, molecule: str) -> str:
+        if "reactions" not in self._tables():
+            return "Reactome reactions not loaded (run: genestudy fetch-reactome)."
+        with sqlite3.connect(self.reference_db) as c:
+            return reactions.format_trace(reactions.trace(c, molecule))
 
     def gene_info(self, symbol: str) -> str:
         symbol = symbol.strip().upper()
