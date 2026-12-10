@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from .. import match, pathways, reactions
+from .. import cofactors, match, pathways, reactions
 
 MAX_ROWS = 30
 
@@ -62,6 +62,18 @@ SPECS: list[dict[str, Any]] = [
                        "'EPA', 'omega-3 fatty acid', 'vitamin B12'. If nothing matches, it suggests "
                        "similar names. Use for 'how does my body process X' questions.",
         "parameters": _obj({"molecule": {"type": "string"}}, ["molecule"]),
+    },
+    {
+        "name": "cofactor_uses",
+        "description": "Where in metabolism a mineral or vitamin is needed: pathways whose enzymes "
+                       "need it as a cofactor (UniProt), with the enzyme genes. E.g. 'zinc', "
+                       "'iron', 'magnesium', 'vitamin B6', 'B12'. Optionally only pathways whose "
+                       "name contains `pathway`, e.g. 'linolenic'. trace_metabolism already shows "
+                       "what each step's enzymes need.",
+        "parameters": _obj({
+            "nutrient": {"type": "string"},
+            "pathway": {"type": "string", "description": "Optional pathway-name filter"},
+        }, ["nutrient"]),
     },
     {
         "name": "gene_info",
@@ -172,6 +184,12 @@ class Toolbox:
             return "Reactome reactions not loaded (run: genestudy fetch-reactome)."
         with sqlite3.connect(self.reference_db) as c:
             return reactions.format_trace(reactions.trace(c, molecule))
+
+    def cofactor_uses(self, nutrient: str, pathway: str | None = None) -> str:
+        if not {"enzyme_cofactors", "reactions"} <= self._tables():
+            return "Cofactor data not loaded (run: genestudy fetch-reactome)."
+        with sqlite3.connect(self.reference_db) as c:
+            return cofactors.format_uses(*cofactors.uses(c, nutrient, pathway))
 
     def gene_info(self, symbol: str) -> str:
         symbol = symbol.strip().upper()

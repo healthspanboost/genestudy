@@ -5,7 +5,7 @@ import argparse
 
 from pathlib import Path
 
-from . import clinvar, gwas, match, parser, pathways, reactions, reactome, store, synthetic
+from . import clinvar, cofactors, gwas, match, parser, pathways, reactions, reactome, store, synthetic
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -45,7 +45,8 @@ def main(argv: list[str] | None = None) -> None:
                     help="Any significance (default: pathogenic, risk factor, drug response)")
 
     fr = sub.add_parser("fetch-reactome",
-                        help="Download/refresh Reactome pathways and reactions, NCBI + HGNC gene info")
+                        help="Download/refresh Reactome pathways and reactions, gene, molecule and "
+                             "enzyme cofactor info")
     fr.add_argument("--ref", default="reference.db")
     fr.add_argument("--dir", help="Import already-downloaded files from this folder instead")
     fr.add_argument("--force", action="store_true")
@@ -60,6 +61,11 @@ def main(argv: list[str] | None = None) -> None:
     tr = sub.add_parser("trace", help="Follow a molecule through its metabolic reactions")
     tr.add_argument("molecule", help="Name or abbreviation, e.g. 'alpha-linolenic acid' or ALA")
     tr.add_argument("--ref", default="reference.db")
+
+    cu = sub.add_parser("cofactor", help="Pathways whose enzymes need a mineral or vitamin")
+    cu.add_argument("nutrient", help="e.g. zinc, iron, 'vitamin B6'")
+    cu.add_argument("--pathway", help="Only pathways whose name contains this")
+    cu.add_argument("--ref", default="reference.db")
 
     for name, help_ in (("ask", "Ask one question about your genome"),
                         ("chat", "Interactive conversation about your genome")):
@@ -128,13 +134,19 @@ def main(argv: list[str] | None = None) -> None:
         if args.dir:
             counts = reactome.load(conn, reactome.local_files(Path(args.dir)))
             counts |= reactions.load(rconn, reactions.local_files(Path(args.dir)))
+            counts["enzyme_cofactors"] = cofactors.load(cofactors.connect(args.ref),
+                                                        Path(args.dir) / cofactors.FILENAME)
             print(f"Imported into {args.ref}: {counts}")
         else:
             cache = Path(args.ref).parent / ".cache"
-            for mod, c in ((reactome, conn), (reactions, rconn)):
+            for mod, c in ((reactome, conn), (reactions, rconn),
+                           (cofactors, cofactors.connect(args.ref))):
                 updated, counts = mod.fetch(c, cache, force=args.force)
                 print(f"Updated: {counts}" if updated else
                       f"Already up to date (release {mod.current_release(c)})")
+    elif args.cmd == "cofactor":
+        print(cofactors.format_uses(*cofactors.uses(cofactors.connect(args.ref), args.nutrient,
+                                                    args.pathway)))
     elif args.cmd == "trace":
         print(reactions.format_trace(reactions.trace(reactions.connect(args.ref), args.molecule)))
     elif args.cmd == "pathways":

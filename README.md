@@ -44,6 +44,13 @@ The same command also loads Reactome's reactions (plus HGNC gene symbols and ChE
 docker run --rm -v ~/my-genome:/data genestudy trace "alpha-linolenic acid"
 ```
 
+Each step also shows which minerals and vitamins its enzymes depend on (from [UniProt](https://www.uniprot.org)). To see everywhere a nutrient is needed:
+
+```bash
+docker run --rm -v ~/my-genome:/data genestudy cofactor zinc
+docker run --rm -v ~/my-genome:/data genestudy cofactor iron --pathway linolenic
+```
+
 Re-run `fetch-gwas` / `fetch-clinvar` / `fetch-reactome` any time; it only re-downloads when a new Catalog release is out.
 
 ## Ask questions (AI agent)

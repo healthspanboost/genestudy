@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import cofactors
 from .download import download, remote_release
 from .gwas import connect as _connect_ref, current_release as _release
 
@@ -289,6 +290,7 @@ class Step:
     inhibitors: list[str] = field(default_factory=list)
     activators: list[str] = field(default_factory=list)
     pathway: str = ""
+    needs: dict[str, list[str]] = field(default_factory=dict)  # enzyme gene -> nutrients
 
 
 @dataclass
@@ -412,11 +414,21 @@ def trace(conn: sqlite3.Connection, query: str, max_steps: int = 40, max_depth: 
         frontier = nxt - seen_keys
         seen_keys |= nxt
         depth += 1
+    has_cofactors = conn.execute("SELECT 1 FROM sqlite_master WHERE name='enzyme_cofactors'").fetchone()
+    if has_cofactors:
+        need = cofactors.needs(conn, sorted({g for s in steps for g in s.enzymes}))
+        for s in steps:
+            s.needs = {g: need[g] for g in s.enzymes if g in need}
     start_names = sorted({r[0] for r in conn.execute(
         f"SELECT name FROM entities WHERE mol_key IN ({','.join('?' * len(start))})", tuple(start))})
     return Trace(start_names, steps, sorted(pw_names.get(p, p) for p in core),
                  {m: dict(v) for m, v in exits.items()},
                  truncated or bool(frontier and depth > max_depth), others)
+
+
+def _needs(needs: dict[str, list[str]]) -> str:
+    """{'FADS2': ['iron (heme)']} -> 'FADS2: iron (heme)'."""
+    return "; ".join(f"{g}: {', '.join(n)}" for g, n in needs.items())
 
 
 def format_trace(t: Trace, max_exits: int = 4) -> str:
@@ -425,7 +437,7 @@ def format_trace(t: Trace, max_exits: int = 4) -> str:
         hint = f" Similar names: {', '.join(t.candidates)}." if t.candidates else ""
         return f"No molecule by that name in Reactome.{hint} Try an abbreviation (e.g. ALA, EPA)."
     out = [f"Start: {', '.join(t.start)}. Pathway(s): {'; '.join(t.core_pathways)}.",
-           "step\tinputs -> outputs\tenzyme genes\tcofactors\treaction"]
+           "step\tinputs -> outputs\tenzyme genes\tenzymes need\tcofactors\treaction"]
     for s in t.steps:
         enz = ", ".join(s.enzymes) or "(none listed)"
         if s.inhibitors:
@@ -433,9 +445,12 @@ def format_trace(t: Trace, max_exits: int = 4) -> str:
         if s.activators:
             enz += f"; activated by {', '.join(s.activators)}"
         out.append(f"{s.depth}\t{' + '.join(s.inputs) or '-'} -> {' + '.join(s.outputs) or '-'}"
-                   f"\t{enz}\t{', '.join(s.cofactors)}\t{s.name} [{s.reaction_id}]")
+                   f"\t{enz}\t{_needs(s.needs)}\t{', '.join(s.cofactors)}\t{s.name} [{s.reaction_id}]")
     if t.truncated:
         out.append("... stopped early: more steps not shown.")
+    if any(s.needs for s in t.steps):
+        out.append("'enzymes need' = nutrients the enzyme depends on as cofactors (UniProt). "
+                   "Whether low intake actually slows a step in a person is a separate question.")
     if t.exits:
         out.append("Products used by other pathways (not followed; trace them to continue):")
         for mol, pws in t.exits.items():

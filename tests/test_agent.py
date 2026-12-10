@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from genestudy import clinvar, gwas, parser, reactions, reactome, store
+from genestudy import clinvar, cofactors, gwas, parser, reactions, reactome, store
 from genestudy.agent.agent import Agent
 from genestudy.agent.providers import Step, ToolCall
 from genestudy.agent.tools import SPECS, Toolbox
@@ -14,6 +14,7 @@ def _toolbox(tmp_path) -> Toolbox:
     clinvar.load(clinvar.connect(ref), FIX / "clinvar_sample.tsv", "c-test")
     reactome.load(reactome.connect(ref), reactome.local_files(FIX / "reactome"), "r-test")
     reactions.load(reactions.connect(ref), reactions.local_files(FIX / "reactions"), "rx-test")
+    cofactors.load(cofactors.connect(ref), FIX / "reactions" / cofactors.FILENAME, "u-test")
     g = store.connect(tmp_path / "genome.db")
     store.load(g, (parser.parse_line(l) for l in [
         "rs1800562\t6\t26093141\tAG", "rs7412\t19\t45412079\tCT",
@@ -41,6 +42,8 @@ def test_tools(tmp_path):
     tr = tb.trace_metabolism("alpha-linolenic acid")
     assert "Start: ALA" in tr and "ALA-CoA" in tr and "FADS1" in tr and "DHA-derived SPMs" in tr
     assert "No molecule" in tb.trace_metabolism("unobtainium")
+    assert "FADS1: iron (heme)" in tr
+    assert "FADS1, FADS2" in tb.cofactor_uses("iron", "linolenic")
     out, err = tb.run("nope", {})
     assert err
     out, err = tb.run("lookup_snp", {"bogus": 1})
