@@ -5,7 +5,7 @@ import argparse
 
 from pathlib import Path
 
-from . import clinvar, cofactors, gwas, match, parser, pathways, reactions, reactome, store, synthetic
+from . import clinvar, cofactors, enzymes, gwas, match, parser, pathways, reactions, reactome, store, synthetic
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -61,6 +61,8 @@ def main(argv: list[str] | None = None) -> None:
     tr = sub.add_parser("trace", help="Follow a molecule through its metabolic reactions")
     tr.add_argument("molecule", help="Name or abbreviation, e.g. 'alpha-linolenic acid' or ALA")
     tr.add_argument("--ref", default="reference.db")
+    tr.add_argument("--db", default="genome.db",
+                    help="Your genome; your genotype at each enzyme is shown if it exists")
 
     cu = sub.add_parser("cofactor", help="Pathways whose enzymes need a mineral or vitamin")
     cu.add_argument("nutrient", help="e.g. zinc, iron, 'vitamin B6'")
@@ -148,7 +150,13 @@ def main(argv: list[str] | None = None) -> None:
         print(cofactors.format_uses(*cofactors.uses(cofactors.connect(args.ref), args.nutrient,
                                                     args.pathway)))
     elif args.cmd == "trace":
-        print(reactions.format_trace(reactions.trace(reactions.connect(args.ref), args.molecule)))
+        conn = reactions.connect(args.ref)
+        t = reactions.trace(conn, args.molecule)
+        print(reactions.format_trace(t))
+        if t.genes and Path(args.db).exists():
+            found = enzymes.gene_genotypes(args.db, args.ref, t.genes,
+                                           enzymes.relevance(conn, t.mol_keys))
+            print("\n" + enzymes.format_genotypes(found))
     elif args.cmd == "pathways":
         hits = pathways.pathway_hits(args.db, args.ref, args.max_p, args.category)
         for h in hits[:args.limit]:

@@ -43,6 +43,7 @@ def test_tools(tmp_path):
     assert "Start: ALA" in tr and "ALA-CoA" in tr and "FADS1" in tr and "DHA-derived SPMs" in tr
     assert "No molecule" in tb.trace_metabolism("unobtainium")
     assert "FADS1: iron (heme)" in tr
+    assert "Your genotype at these enzymes" in tr
     assert "FADS1, FADS2" in tb.cofactor_uses("iron", "linolenic")
     out, err = tb.run("nope", {})
     assert err

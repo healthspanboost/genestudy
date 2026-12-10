@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from .. import cofactors, match, pathways, reactions
+from .. import cofactors, enzymes, match, pathways, reactions
 
 MAX_ROWS = 30
 
@@ -60,7 +60,9 @@ SPECS: list[dict[str, Any]] = [
                        "lists where products go next; trace a product to continue. Accepts common "
                        "or chemical names, abbreviations and classes, e.g. 'alpha-linolenic acid', "
                        "'EPA', 'omega-3 fatty acid', 'vitamin B12'. If nothing matches, it suggests "
-                       "similar names. Use for 'how does my body process X' questions.",
+                       "similar names. Also gives the user's genotype at each enzyme gene: their "
+                       "SNPs with GWAS associations there (traits about the pathway's molecules "
+                       "first) and ClinVar variants. Use for 'how does my body process X' questions.",
         "parameters": _obj({"molecule": {"type": "string"}}, ["molecule"]),
     },
     {
@@ -183,7 +185,13 @@ class Toolbox:
         if "reactions" not in self._tables():
             return "Reactome reactions not loaded (run: genestudy fetch-reactome)."
         with sqlite3.connect(self.reference_db) as c:
-            return reactions.format_trace(reactions.trace(c, molecule))
+            t = reactions.trace(c, molecule)
+            out = reactions.format_trace(t)
+            if t.genes and "gwas_associations" in self._tables():
+                found = enzymes.gene_genotypes(self.genome_db, self.reference_db, t.genes,
+                                               enzymes.relevance(c, t.mol_keys))
+                out += "\n\n" + enzymes.format_genotypes(found)
+        return out
 
     def cofactor_uses(self, nutrient: str, pathway: str | None = None) -> str:
         if not {"enzyme_cofactors", "reactions"} <= self._tables():

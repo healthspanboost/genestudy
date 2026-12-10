@@ -291,6 +291,7 @@ class Step:
     activators: list[str] = field(default_factory=list)
     pathway: str = ""
     needs: dict[str, list[str]] = field(default_factory=dict)  # enzyme gene -> nutrients
+    mol_keys: list[str] = field(default_factory=list)          # non-currency inputs and outputs
 
 
 @dataclass
@@ -302,6 +303,16 @@ class Trace:
     exits: dict[str, dict[str, int]] = field(default_factory=dict)
     truncated: bool = False
     candidates: list[str] = field(default_factory=list)  # other names matching the query
+    start_keys: list[str] = field(default_factory=list)
+
+    @property
+    def mol_keys(self) -> set[str]:
+        return set(self.start_keys) | {k for s in self.steps for k in s.mol_keys}
+
+    @property
+    def genes(self) -> list[str]:
+        """Enzyme genes in step order."""
+        return list(dict.fromkeys(g for s in self.steps for g in s.enzymes))
 
 
 _GREEK = {"α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "ω": "omega"}
@@ -407,7 +418,8 @@ def trace(conn: sqlite3.Connection, query: str, max_steps: int = 40, max_depth: 
             steps.append(Step(
                 depth, rid, name, main("input"), main("output"),
                 sorted({n for r, n, k, _ in parts if r in ("input", "output") and hub(k)}),
-                genes("catalyst"), genes("inhibitor"), genes("activator"), pw_names.get(pw, "")))
+                genes("catalyst"), genes("inhibitor"), genes("activator"), pw_names.get(pw, ""),
+                mol_keys=sorted({k for r, _, k, _ in parts if r in ("input", "output") and not hub(k)})))
             nxt |= {k for r, _, k, _ in parts if r == "output" and not hub(k)}
         if truncated:
             break
@@ -423,7 +435,7 @@ def trace(conn: sqlite3.Connection, query: str, max_steps: int = 40, max_depth: 
         f"SELECT name FROM entities WHERE mol_key IN ({','.join('?' * len(start))})", tuple(start))})
     return Trace(start_names, steps, sorted(pw_names.get(p, p) for p in core),
                  {m: dict(v) for m, v in exits.items()},
-                 truncated or bool(frontier and depth > max_depth), others)
+                 truncated or bool(frontier and depth > max_depth), others, sorted(start))
 
 
 def _needs(needs: dict[str, list[str]]) -> str:

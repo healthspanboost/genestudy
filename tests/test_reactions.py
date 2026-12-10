@@ -8,16 +8,11 @@ FIX = Path(__file__).parent / "fixtures" / "reactions"
 
 
 @pytest.fixture
-def conn(tmp_path, monkeypatch):
+def conn(tmp_path, fixture_hubs):
     c = reactions.connect(tmp_path / "ref.db")
     counts = reactions.load(c, reactions.local_files(FIX), "test")
     assert counts["reactions"] == 16 and counts["pathway_summaries"] == 2
-    # Too few reactions here for degree-based detection: name the currency molecules.
-    currency = ("ATP", "ADP", "PPi", "adenosine 5'-monophosphate", "CoA-SH", "H2O", "O2", "NADH",
-                "NAD+", "NADPH", "NADP+", "CO2", "Malonyl-CoA", "H2O2", "Ac-CoA", "PI")
-    hubs = {k for (k,) in c.execute(f"SELECT mol_key FROM entities WHERE name IN "
-                                    f"({','.join('?' * len(currency))})", currency)}
-    monkeypatch.setattr(reactions, "_hubs", lambda _: hubs)
+    fixture_hubs(c)
     return c
 
 

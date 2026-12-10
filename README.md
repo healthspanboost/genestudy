@@ -44,7 +44,7 @@ The same command also loads Reactome's reactions (plus HGNC gene symbols and ChE
 docker run --rm -v ~/my-genome:/data genestudy trace "alpha-linolenic acid"
 ```
 
-Each step also shows which minerals and vitamins its enzymes depend on (from [UniProt](https://www.uniprot.org)). To see everywhere a nutrient is needed:
+If your genome is imported (`--db`, default `genome.db`), `trace` also shows your genotype at each enzyme gene: your SNPs with GWAS associations there, traits about the pathway's own molecules first (e.g. DHA levels for FADS2), plus notable ClinVar variants. Each step also shows which minerals and vitamins its enzymes depend on (from [UniProt](https://www.uniprot.org)). To see everywhere a nutrient is needed:
 
 ```bash
 docker run --rm -v ~/my-genome:/data genestudy cofactor zinc
