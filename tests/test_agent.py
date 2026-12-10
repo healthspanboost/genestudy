@@ -95,3 +95,25 @@ def test_only_tool_output_reaches_provider(tmp_path):
     Agent(p, _toolbox(tmp_path)).ask("anything?")
     payload = repr(p.sent)
     assert "rs429358" not in payload  # genotype present in DB but never requested
+
+
+def test_check_reports_bad_paths(tmp_path, monkeypatch):
+    tb = _toolbox(tmp_path)
+    assert tb.check() == []
+    missing = Toolbox(tmp_path / "nope.db", tb.reference_db).check()
+    assert len(missing) == 1 and "Genome database not found" in missing[0]
+    assert not (tmp_path / "nope.db").exists()  # checking must not create an empty file
+    wrong = Toolbox(tb.reference_db, tb.reference_db).check()
+    assert "no 'genotypes' table" in wrong[0]
+    monkeypatch.setattr("os.access", lambda *a: False)
+    assert "not readable" in Toolbox(tb.genome_db, tb.reference_db).check()[0]
+
+
+def test_cli_ask_fails_fast(tmp_path, capsys):
+    import pytest
+    from genestudy.cli import main
+    with pytest.raises(SystemExit) as e:
+        main(["ask", "hi", "--db", str(tmp_path / "x.db"), "--ref", str(tmp_path / "y.db")])
+    assert e.value.code == 2
+    err = capsys.readouterr().err
+    assert "Genome database not found" in err and "Reference database not found" in err

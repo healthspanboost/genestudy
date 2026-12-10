@@ -1,6 +1,7 @@
 """Local tools the agent may call. Each returns compact text for the LLM."""
 from __future__ import annotations
 
+import os
 import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
@@ -110,6 +111,37 @@ def _first(conds: str | None, n: int = 3) -> str:
 class Toolbox:
     genome_db: Path
     reference_db: Path
+
+    def check(self) -> list[str]:
+        """Problems that would make every tool fail; empty when ready. Run before the agent
+        starts, so a bad path is reported plainly instead of through the model."""
+        problems = []
+        for label, path, table, fix in (
+                ("Genome database", self.genome_db, "genotypes",
+                 "import your raw file first: genestudy import <raw file> --db <path>"),
+                ("Reference database", self.reference_db, "sources",
+                 "download reference data first: genestudy fetch-gwas --ref <path>")):
+            p = Path(path).resolve()
+            if not p.exists():
+                where = f" (current folder: {Path.cwd()})"
+                problems.append(f"{label} not found: {p}{where}. Pass --db/--ref, or {fix}.")
+                continue
+            if not os.access(p, os.R_OK):
+                st = p.stat()
+                problems.append(
+                    f"{label} not readable: {p} (owner uid {st.st_uid}, mode "
+                    f"{oct(st.st_mode & 0o777)}; running as uid {os.getuid()}). In Docker, run "
+                    f"with --user $(id -u):$(id -g), or make the file readable (chmod a+r).")
+                continue
+            try:
+                with sqlite3.connect(f"{p.as_uri()}?mode=ro", uri=True) as c:
+                    tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master")}
+            except sqlite3.Error as e:
+                problems.append(f"{label} can't be opened: {p}: {e}.")
+                continue
+            if table not in tables:
+                problems.append(f"{label} {p} has no '{table}' table: wrong file? {fix}.")
+        return problems
 
     def _conn(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.genome_db)

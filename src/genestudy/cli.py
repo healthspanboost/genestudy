@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import sys
 
 from pathlib import Path
 
@@ -174,8 +175,12 @@ def main(argv: list[str] | None = None) -> None:
             if args.show_data:
                 print("    " + out.replace("\n", "\n    "), flush=True)
 
-        agent = Agent(from_config(args.provider, args.model, args.base_url),
-                      Toolbox(Path(args.db), Path(args.ref)), on_tool=show)
+        toolbox = Toolbox(Path(args.db), Path(args.ref))
+        if problems := toolbox.check():
+            print("Can't start: the agent's tools would fail.\n- " + "\n- ".join(problems),
+                  file=sys.stderr)
+            raise SystemExit(2)
+        agent = Agent(from_config(args.provider, args.model, args.base_url), toolbox, on_tool=show)
         if args.cmd == "ask":
             print(agent.ask(args.question))
         else:
