@@ -12,7 +12,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .download import download, remote_release
+from .download import obtain, release_or_local, remote_release
 from .gwas import connect as _connect_ref, current_release as _release
 
 REACTOME = "https://reactome.org/download/current/"
@@ -106,9 +106,11 @@ def local_files(directory: Path) -> dict[str, Path]:
     return {k: Path(directory) / url.rsplit("/", 1)[-1] for k, url in FILES.items()}
 
 
-def fetch(conn: sqlite3.Connection, cache_dir: Path, force: bool = False) -> tuple[bool, dict]:
-    release = remote_release(FILES["gene_pathway"])
-    if not force and release == current_release(conn):
+def fetch(conn: sqlite3.Connection, cache_dir: Path, force: bool = False,
+          local_dir: Path | None = None) -> tuple[bool, dict]:
+    """Download what's needed; files already in `local_dir` are used instead."""
+    release = release_or_local(lambda: remote_release(FILES["gene_pathway"]), local_dir)
+    if not force and not local_dir and release == current_release(conn):
         return False, {}
-    files = {k: download(url, cache_dir / url.rsplit("/", 1)[-1]) for k, url in FILES.items()}
+    files = {k: obtain(url, cache_dir, local_dir) for k, url in FILES.items()}
     return True, load(conn, files, release)

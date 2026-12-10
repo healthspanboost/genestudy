@@ -49,3 +49,22 @@ def download(url: str, dest: Path) -> Path:
         raise e if isinstance(e, DownloadError) else DownloadError(url, e) from e
     tmp.replace(dest)
     return dest
+
+
+def obtain(url: str, cache_dir: Path, local_dir: Path | None = None,
+           filename: str | None = None) -> Path:
+    """Use the file from `local_dir` if the user put it there; otherwise download it."""
+    name = filename or url.rsplit("/", 1)[-1].split("?")[0]
+    if local_dir and (Path(local_dir) / name).exists():
+        return Path(local_dir) / name
+    return download(url, Path(cache_dir) / name)
+
+
+def release_or_local(check, local_dir: Path | None) -> str:
+    """Remote release id; with a local folder, tolerate the site being unreachable."""
+    try:
+        return check()
+    except DownloadError:
+        if local_dir:
+            return "local files"
+        raise

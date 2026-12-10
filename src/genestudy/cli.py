@@ -52,7 +52,8 @@ def _main(argv: list[str] | None = None) -> None:
                         help="Download/refresh Reactome pathways and reactions, gene, molecule and "
                              "enzyme cofactor info")
     fr.add_argument("--ref", default="reference.db")
-    fr.add_argument("--dir", help="Import already-downloaded files from this folder instead")
+    fr.add_argument("--dir", help="Folder with files you downloaded yourself; they are used "
+                                  "instead of downloading, and anything missing is downloaded")
     fr.add_argument("--force", action="store_true")
 
     pw = sub.add_parser("pathways", help="Pathways touched by your GWAS/ClinVar findings")
@@ -152,29 +153,23 @@ def _run(args: argparse.Namespace) -> None:
     elif args.cmd == "fetch-reactome":
         conn = reactome.connect(args.ref)
         rconn = reactions.connect(args.ref)
-        if args.dir:
-            counts = reactome.load(conn, reactome.local_files(Path(args.dir)))
-            counts |= reactions.load(rconn, reactions.local_files(Path(args.dir)))
-            counts["enzyme_cofactors"] = cofactors.load(cofactors.connect(args.ref),
-                                                        Path(args.dir) / cofactors.FILENAME)
-            print(f"Imported into {args.ref}: {counts}")
-        else:
-            cache = Path(args.ref).parent / ".cache"
-            failed = []
-            for label, mod, c in (("pathways", reactome, conn), ("reactions", reactions, rconn),
-                                  ("cofactors", cofactors, cofactors.connect(args.ref))):
-                try:
-                    updated, counts = mod.fetch(c, cache, force=args.force)
-                except DownloadError as e:
-                    failed.append(label)
-                    print(f"{label}: FAILED\n  {e}", file=sys.stderr)
-                    continue
-                print(f"{label}: " + (f"updated {counts}" if updated else
-                      f"already up to date (release {mod.current_release(c)})"))
-            if failed:
-                print(f"Skipped: {', '.join(failed)}. Everything else is usable; "
-                      "the agent works without these.", file=sys.stderr)
-                sys.exit(1)
+        cache = Path(args.ref).parent / ".cache"
+        failed = []
+        for label, mod, c in (("pathways", reactome, conn), ("reactions", reactions, rconn),
+                              ("cofactors", cofactors, cofactors.connect(args.ref))):
+            try:
+                updated, counts = mod.fetch(c, cache, force=args.force,
+                                            local_dir=Path(args.dir) if args.dir else None)
+            except DownloadError as e:
+                failed.append(label)
+                print(f"{label}: FAILED\n  {e}", file=sys.stderr)
+                continue
+            print(f"{label}: " + (f"updated {counts}" if updated else
+                  f"already up to date (release {mod.current_release(c)})"))
+        if failed:
+            print(f"Skipped: {', '.join(failed)}. Everything else is usable; "
+                  "the agent works without these.", file=sys.stderr)
+            sys.exit(1)
     elif args.cmd == "cofactor":
         print(cofactors.format_uses(*cofactors.uses(cofactors.connect(args.ref), args.nutrient,
                                                     args.pathway)))

@@ -18,7 +18,7 @@ from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .download import USER_AGENT, download
+from .download import _open, obtain, release_or_local, USER_AGENT
 from .gwas import connect as _connect_ref, current_release as _release
 
 URL = ("https://rest.uniprot.org/uniprotkb/stream?query=organism_id:9606+AND+reviewed:true"
@@ -117,15 +117,16 @@ def current_release(conn: sqlite3.Connection) -> str | None:
 def remote_uniprot_release() -> str:
     req = urllib.request.Request(URL.replace("/stream?", "/search?") + "&size=1", method="HEAD",
                                  headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=60) as resp:
+    with _open(req, 60) as resp:
         return resp.headers.get("X-UniProt-Release", "unknown")
 
 
-def fetch(conn: sqlite3.Connection, cache_dir: Path, force: bool = False) -> tuple[bool, int]:
-    release = remote_uniprot_release()
-    if not force and release != "unknown" and release == current_release(conn):
+def fetch(conn: sqlite3.Connection, cache_dir: Path, force: bool = False,
+          local_dir: Path | None = None) -> tuple[bool, int]:
+    release = release_or_local(remote_uniprot_release, local_dir)
+    if not force and not local_dir and release != "unknown" and release == current_release(conn):
         return False, 0
-    return True, load(conn, download(URL, cache_dir / FILENAME), release)
+    return True, load(conn, obtain(URL, cache_dir, local_dir, FILENAME), release)
 
 
 def needs(conn: sqlite3.Connection, symbols: list[str]) -> dict[str, list[str]]:
