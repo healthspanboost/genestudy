@@ -57,9 +57,10 @@ SPECS: list[dict[str, Any]] = [
         "description": "Follow a molecule step by step through its metabolic reactions (Reactome): "
                        "each step's inputs -> outputs, the enzyme genes that catalyse it, and "
                        "cofactors. Stays within the pathway(s) that use the starting molecule and "
-                       "lists where products go next; trace a product to continue. Accepts names "
-                       "or Reactome abbreviations, e.g. 'alpha-linolenic acid', 'ALA', 'EPA', "
-                       "'linoleic acid'. Use for 'how does my body process X' questions.",
+                       "lists where products go next; trace a product to continue. Accepts common "
+                       "or chemical names, abbreviations and classes, e.g. 'alpha-linolenic acid', "
+                       "'EPA', 'omega-3 fatty acid', 'vitamin B12'. If nothing matches, it suggests "
+                       "similar names. Use for 'how does my body process X' questions.",
         "parameters": _obj({"molecule": {"type": "string"}}, ["molecule"]),
     },
     {

@@ -50,3 +50,32 @@ def test_trace_ala_to_dha(conn):
 def test_trace_unknown(conn):
     t = reactions.trace(conn, "unobtainium")
     assert t.steps == [] and t.start == []
+
+
+def _found(conn, query):
+    keys, others = reactions.find_molecules(conn, query)
+    names = {n for (n,) in conn.execute(
+        f"SELECT name FROM entities WHERE mol_key IN ({','.join('?' * len(keys))})", tuple(keys))}
+    return names, others
+
+
+def test_lookup_by_chebi_names(conn):
+    assert _found(conn, "ALA")[0] == {"ALA"}                     # Reactome's own name
+    assert _found(conn, "alpha-linolenic acid")[0] == {"ALA"}    # acid -> Reactome's anion
+    assert _found(conn, "α-linolenic acid")[0] == {"ALA"}        # Greek letters
+    assert _found(conn, "  Docosahexaenoic   ACID ")[0] == {"DHA"}
+    assert _found(conn, "stearidonic acid")[0] == {"SDA-CoA"}    # only the CoA form is in Reactome
+    assert _found(conn, "omega-3 fatty acid")[0] >= {"ALA", "DHA"}  # class -> members
+
+
+def test_lookup_suggestions(conn):
+    names, others = _found(conn, "omega-3")
+    assert not names and others[0] == "omega-3 fatty acid"
+    names, others = _found(conn, "docosahexaenoic acid")
+    assert not any(o.lower() == "docosahexaenoic acid" for o in others)
+
+
+def test_lookup_class_too_broad(conn, monkeypatch):
+    monkeypatch.setattr(reactions, "MAX_CLASS_MEMBERS", 1)
+    names, others = _found(conn, "omega-3 fatty acid")
+    assert not names and {"ALA", "DHA"} <= set(others)

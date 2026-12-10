@@ -38,7 +38,7 @@ docker run --rm -v ~/my-genome:/data genestudy fetch-reactome --ref reference.db
 docker run --rm -v ~/my-genome:/data genestudy pathways --category Metabolism
 ```
 
-The same command also loads Reactome's reactions (plus HGNC gene symbols, ~80 MB), so you can follow a molecule step by step through your metabolism, with the enzyme genes at each step:
+The same command also loads Reactome's reactions (plus HGNC gene symbols and ChEBI molecule names, ~100 MB), so you can follow a molecule step by step through your metabolism, with the enzyme genes at each step:
 
 ```bash
 docker run --rm -v ~/my-genome:/data genestudy trace "alpha-linolenic acid"

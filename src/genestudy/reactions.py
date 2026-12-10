@@ -9,6 +9,7 @@ symbols so they can be joined to the user's GWAS/ClinVar findings.
 from __future__ import annotations
 
 import csv
+import gzip
 import re
 import sqlite3
 import tarfile
@@ -24,6 +25,10 @@ from .gwas import connect as _connect_ref, current_release as _release
 FILES = {
     "sbml": "https://reactome.org/download/current/homo_sapiens.3.1.sbml.tgz",
     "hgnc": "https://storage.googleapis.com/public-download-files/hgnc/tsv/tsv/hgnc_complete_set.txt",
+    # ChEBI (CC BY 4.0): names and synonyms, so 'eicosapentaenoic acid' finds Reactome's 'EPA'.
+    "chebi_compounds": "https://ftp.ebi.ac.uk/pub/databases/chebi/flat_files/compounds.tsv.gz",
+    "chebi_names": "https://ftp.ebi.ac.uk/pub/databases/chebi/flat_files/names.tsv.gz",
+    "chebi_relations": "https://ftp.ebi.ac.uk/pub/databases/chebi/flat_files/relation.tsv.gz",
 }
 
 SCHEMA = """
@@ -57,6 +62,16 @@ CREATE TABLE IF NOT EXISTS entity_genes (
     entity_id   TEXT NOT NULL,      -- protein or complex/set containing the gene product
     symbol      TEXT NOT NULL,
     PRIMARY KEY (entity_id, symbol)
+);
+CREATE TABLE IF NOT EXISTS molecule_names (
+    name        TEXT NOT NULL COLLATE NOCASE,  -- ChEBI name or synonym
+    mol_key     TEXT NOT NULL,                 -- a Reactome molecule (CHEBI:n)
+    via         TEXT NOT NULL,                 -- same: the molecule itself (any charge form)
+                                               -- derivative: it is derived from the named one
+                                               --   (e.g. SDA-CoA for 'stearidonic acid')
+                                               -- member: it belongs to the named class
+                                               --   (e.g. EPA for 'omega-3 fatty acid')
+    PRIMARY KEY (name, mol_key, via)
 );
 CREATE TABLE IF NOT EXISTS pathway_summaries (
     pathway_id  TEXT PRIMARY KEY,
@@ -145,6 +160,68 @@ def load_uniprot(hgnc_path: Path) -> dict[str, str]:
     return out
 
 
+def _gz_rows(path: Path):
+    with gzip.open(path, "rt", encoding="utf-8", errors="replace", newline="") as f:
+        yield from csv.DictReader(f, delimiter="\t")
+
+
+# ChEBI relation types (init_id <relation> final_id).
+_SAME_MOLECULE = {"6", "7", "11"}  # is_conjugate_acid_of, is_conjugate_base_of, is_tautomer_of
+_IS_A, _FUNCTIONAL_PARENT = "5", "1"
+CLASS_DEPTH = 3  # how many is_a levels up a molecule counts as a class member
+
+
+def load_chebi_names(files: dict[str, Path], wanted: set[str]) -> set[tuple[str, str, str]]:
+    """(name, 'CHEBI:n', via) rows linking ChEBI names to Reactome's molecules (`wanted`).
+
+    Reactome uses the ionised form ('alpha-linolenate') under an abbreviation ('ALA');
+    people say 'alpha-linolenic acid', 'omega-3 fatty acid' or 'stearidonic acid'.
+    """
+    names: dict[str, set[str]] = defaultdict(set)
+    parent: dict[str, str] = {}
+    for r in _gz_rows(files["chebi_compounds"]):
+        if r.get("parent_id"):
+            parent[r["id"]] = r["parent_id"]
+        names[r["parent_id"] or r["id"]].add(r["ascii_name"] or r["name"])
+    for r in _gz_rows(files["chebi_names"]):
+        if r.get("language_code", "en") == "en":
+            names[parent.get(r["compound_id"], r["compound_id"])].add(r["ascii_name"] or r["name"])
+    same: dict[str, set[str]] = defaultdict(set)
+    is_a: dict[str, set[str]] = defaultdict(set)
+    derived_from: dict[str, set[str]] = defaultdict(set)
+    for r in _gz_rows(files["chebi_relations"]):
+        a, b = (parent.get(x, x) for x in (r["init_id"], r["final_id"]))
+        t = r["relation_type_id"]
+        if t in _SAME_MOLECULE:
+            same[a].add(b)
+            same[b].add(a)
+        elif t == _IS_A:
+            is_a[a].add(b)
+        elif t == _FUNCTIONAL_PARENT:
+            derived_from[a].add(b)
+
+    def group(ids: set[str]) -> set[str]:
+        out, todo = set(ids), list(ids)
+        while todo:
+            for nb in same[todo.pop()] - out:
+                out.add(nb)
+                todo.append(nb)
+        return out
+
+    rows = set()
+    for key in wanted:
+        me = group({key.split(":", 1)[1]})
+        classes, level = set(), me
+        for _ in range(CLASS_DEPTH):
+            level = group({p for c in level for p in is_a[c]}) - classes - me
+            classes |= level
+        linked = (("same", me), ("member", classes),
+                  ("derivative", group({p for c in me for p in derived_from[c]}) - me))
+        for via, ids in linked:
+            rows |= {(" ".join(n.split()), key, via) for c in ids for n in names[c] if n}
+    return rows
+
+
 def load(conn: sqlite3.Connection, files: dict[str, Path], release: str | None = None) -> dict[str, int]:
     uniprot = load_uniprot(files["hgnc"])
     rows: dict[str, set] = defaultdict(set)
@@ -156,8 +233,10 @@ def load(conn: sqlite3.Connection, files: dict[str, Path], release: str | None =
     # The same reaction/entity appears in every ancestor pathway's file: keep one row each.
     entities = {r[0]: r for r in rows["entity"]}
     reactions = {r[0]: r for r in rows["reaction"]}
+    chebi = {e[3] for e in entities.values() if e[3].startswith("CHEBI:")}
+    mol_names = load_chebi_names(files, chebi) if files.get("chebi_compounds") else set()
     tables = ("reactions", "reaction_pathways", "entities", "participants", "entity_genes",
-              "pathway_summaries")
+              "pathway_summaries", "molecule_names")
     with conn:
         for t in tables:
             conn.execute(f"DELETE FROM {t}")
@@ -166,6 +245,7 @@ def load(conn: sqlite3.Connection, files: dict[str, Path], release: str | None =
         conn.executemany("INSERT INTO entities VALUES (?,?,?,?)", entities.values())
         conn.executemany("INSERT INTO participants VALUES (?,?,?)", rows["part"])
         conn.executemany("INSERT INTO entity_genes VALUES (?,?)", rows["gene"])
+        conn.executemany("INSERT OR IGNORE INTO molecule_names VALUES (?,?,?)", mol_names)
         conn.executemany("INSERT OR REPLACE INTO pathway_summaries VALUES (?,?,?)", rows["pathway"])
         counts = {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}
         conn.execute("INSERT OR REPLACE INTO sources VALUES ('reactome-reactions', ?, ?, ?)",
@@ -222,31 +302,41 @@ class Trace:
     candidates: list[str] = field(default_factory=list)  # other names matching the query
 
 
+_GREEK = {"α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "ω": "omega"}
+MAX_CLASS_MEMBERS = 12  # a class with more members than this is too broad to trace
+
+
 def find_molecules(conn: sqlite3.Connection, query: str) -> tuple[set[str], list[str]]:
-    """Molecule keys for a name; falls back to inputs of reactions named after it."""
-    q = query.strip()
+    """Molecule keys for a name, most direct match first: Reactome's own name, a ChEBI
+    name of the molecule, of what it is derived from, or of a class it belongs to.
+    Also returns other names containing the query, as suggestions."""
+    q = " ".join(query.split())
+    for g, word in _GREEK.items():
+        q = q.replace(g, word)
     keys = {r[0] for r in conn.execute(
         "SELECT DISTINCT mol_key FROM entities WHERE name = ? COLLATE NOCASE", (q,))}
-    if not keys:  # e.g. 'alpha-linolenic acid' -> 'Activation of alpha-linolenic acid to ...' -> ALA
-        hubs = _hubs(conn)
-        counts: dict[str, int] = defaultdict(int)
-        for (k,) in conn.execute("""
-                SELECT e.mol_key FROM reactions r
-                JOIN participants p ON p.reaction_id = r.reaction_id AND p.role IN ('input', 'output')
-                JOIN entities e ON e.entity_id = p.entity_id
-                WHERE r.name LIKE ? AND e.mol_key LIKE 'CHEBI:%' AND e.name NOT LIKE '%-CoA'""",
-                (f"%{q}%",)):
-            if k not in hubs:
-                counts[k] += 1
-        if counts:  # most often named; ties go to the most specific (fewest reactions)
-            degree = lambda k: conn.execute("""
-                SELECT COUNT(DISTINCT reaction_id) FROM participants JOIN entities USING (entity_id)
-                WHERE mol_key = ?""", (k,)).fetchone()[0]
-            keys = {min(counts, key=lambda k: (-counts[k], degree(k)))}
-    others = [r[0] for r in conn.execute(
-        "SELECT DISTINCT name FROM entities WHERE name LIKE ? AND mol_key NOT IN "
-        f"({','.join('?' * len(keys)) or 'NULL'}) ORDER BY length(name) LIMIT 10",
-        (f"%{q}%", *keys))]
+    for via in ("same", "derivative", "member"):
+        if keys:
+            break
+        keys = {r[0] for r in conn.execute(
+            "SELECT DISTINCT mol_key FROM molecule_names WHERE name = ? AND via = ?", (q, via))}
+    too_broad = len(keys) > MAX_CLASS_MEMBERS
+    marks = ",".join("?" * len(keys))
+    if too_broad:  # suggest members instead
+        others = [r[0] for r in conn.execute(f"""
+            SELECT name, MIN(length(name)) FROM entities WHERE mol_key IN ({marks})
+            GROUP BY mol_key ORDER BY 2 LIMIT 10""", tuple(keys))]
+        return set(), others
+    # Suggestions: other names containing the query (classes included); prefix matches first.
+    others = [r[0] for r in conn.execute(f"""
+        SELECT name FROM (
+            SELECT name, mol_key FROM entities UNION SELECT name, mol_key FROM molecule_names)
+        WHERE name LIKE ? AND name <> ? COLLATE NOCASE
+          AND lower(name) NOT IN (   -- not another spelling of what was found
+              SELECT lower(name) FROM molecule_names WHERE mol_key IN ({marks or "''"})
+              UNION SELECT lower(name) FROM entities WHERE mol_key IN ({marks or "''"}))
+        GROUP BY lower(name) ORDER BY name NOT LIKE ?, length(name), name LIMIT 10""",
+        (f"%{q}%", q, *keys, *keys, f"{q}%"))]
     return keys, others
 
 
