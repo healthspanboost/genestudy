@@ -36,12 +36,19 @@ def count_copies(genotype: str, risk: str | None) -> tuple[int | None, str | Non
     return 0, "A/T or C/G SNP: strand ambiguous" if ambiguous else None
 
 
+def _has_table(conn: sqlite3.Connection, table: str) -> bool:
+    return conn.execute("SELECT 1 FROM ref.sqlite_master WHERE type='table' AND name=?",
+                        (table,)).fetchone() is not None
+
+
 def find_matches(genome_db: str | Path, reference_db: str | Path,
                  max_p: float = 5e-8, rsid: str | None = None,
                  trait_like: str | None = None) -> list[Match]:
     """Join genome with GWAS associations. Defaults to genome-wide significance."""
     conn = sqlite3.connect(genome_db)
     conn.execute("ATTACH DATABASE ? AS ref", (str(reference_db),))
+    if not _has_table(conn, "gwas_associations"):
+        return []  # source not loaded; the agent's tools report that separately
     sql = """
         SELECT g.rsid, g.genotype, a.risk_allele, a.trait, a.gene,
                a.or_beta, a.p_value, a.pubmed_id
@@ -97,6 +104,8 @@ def find_clinvar(genome_db: str | Path, reference_db: str | Path, min_stars: int
     (see NOTABLE) with at least one review star."""
     conn = sqlite3.connect(genome_db)
     conn.execute("ATTACH DATABASE ? AS ref", (str(reference_db),))
+    if not _has_table(conn, "clinvar_variants"):
+        return []  # source not loaded; the agent's tools report that separately
     sql = """
         SELECT g.rsid, g.genotype, c.gene, c.alt_allele, c.significance,
                c.stars, c.conditions, c.variation_id, c.ref_allele

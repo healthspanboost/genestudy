@@ -203,6 +203,8 @@ def _run(args: argparse.Namespace) -> None:
             print("Can't start: the agent's tools would fail.\n- " + "\n- ".join(problems),
                   file=sys.stderr)
             raise SystemExit(2)
+        for m in toolbox.missing_sources():
+            print(f"Note: {m}. Answers will be limited until it is.", file=sys.stderr)
         agent = Agent(from_config(args.provider, args.model, args.base_url), toolbox, on_tool=show)
         if args.cmd == "ask":
             print(agent.ask(args.question))

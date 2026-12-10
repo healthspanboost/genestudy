@@ -117,3 +117,19 @@ def test_cli_ask_fails_fast(tmp_path, capsys):
     assert e.value.code == 2
     err = capsys.readouterr().err
     assert "Genome database not found" in err and "Reference database not found" in err
+
+
+def test_tools_degrade_when_core_sources_missing(tmp_path):
+    """Only Reactome loaded: tools still answer, and say what's missing."""
+    ref = tmp_path / "ref.db"
+    reactome.load(reactome.connect(ref), reactome.local_files(FIX / "reactome"), "r")
+    g = store.connect(tmp_path / "genome.db")
+    store.load(g, [parser.parse_line("rs4988235\t2\t136608646\tAG")]); g.close()
+    tb = Toolbox(tmp_path / "genome.db", ref)
+    assert len(tb.missing_sources()) == 2
+    for name, args in [("lookup_snp", {"rsid": "rs4988235"}), ("search_trait", {"query": "lactose"}),
+                       ("clinvar_findings", {}), ("gene_info", {"symbol": "LCT"}), ("pathways", {})]:
+        out, err = tb.run(name, args)
+        assert not err, (name, out)
+        assert out.startswith("NOTE: GWAS Catalog not loaded"), name
+    assert "genotype=AG" in tb.run("lookup_snp", {"rsid": "rs4988235"})[0]

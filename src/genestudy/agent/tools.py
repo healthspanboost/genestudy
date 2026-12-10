@@ -138,6 +138,25 @@ class Toolbox:
                 problems.append(f"{label} {p} has no '{table}' table: wrong file? {fix}.")
         return problems
 
+    SOURCES = (("gwas_catalog", "GWAS Catalog", "genestudy fetch-gwas"),
+               ("clinvar", "ClinVar", "genestudy fetch-clinvar"))
+
+    def missing_sources(self) -> list[str]:
+        """Core sources never imported (tables may exist but be empty), with the fix for each."""
+        loaded = set()
+        if "sources" in self._tables():
+            with self._conn() as c:
+                loaded = {r[0] for r in c.execute("SELECT name FROM ref.sources WHERE row_count > 0")}
+        return [f"{name} not loaded (run: {cmd})" for key, name, cmd in self.SOURCES
+                if key not in loaded]
+
+    def _caveat(self, out: str) -> str:
+        """Prefix a tool result with missing-source warnings, so 'no results' isn't read as normal."""
+        if missing := self.missing_sources():
+            return ("NOTE: " + "; ".join(missing) + ". Findings from missing sources are absent "
+                    "below; that is not evidence of a normal result.\n\n" + out)
+        return out
+
     def _conn(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.genome_db)
         conn.execute("ATTACH DATABASE ? AS ref", (str(self.reference_db),))
@@ -169,7 +188,7 @@ class Toolbox:
             ["gene", "alt_allele", "copies", "significance", "stars", "conditions"],
             [[v.gene, v.alt_allele, v.copies, v.significance, v.stars, _first(v.conditions)]
              for v in cv]))
-        return "\n\n".join(out)
+        return self._caveat("\n\n".join(out))
 
     def search_trait(self, query: str, max_p: float = 5e-8) -> str:
         gw = match.find_matches(self.genome_db, self.reference_db, max_p=max_p, trait_like=query)
@@ -189,11 +208,11 @@ class Toolbox:
             ["rsid", "genotype", "gene", "copies", "significance", "stars", "conditions"],
             [[v.rsid, v.genotype, v.gene, v.copies, v.significance, v.stars,
               _first(v.conditions)] for v in cv]))
-        return "\n\n".join(parts)
+        return self._caveat("\n\n".join(parts))
 
     def clinvar_findings(self, min_stars: int = 1) -> str:
         cv = match.find_clinvar(self.genome_db, self.reference_db, min_stars=min_stars)
-        return ("Consumer-chip calls for rare variants are often false positives; "
+        return self._caveat("Consumer-chip calls for rare variants are often false positives; "
                 "these need clinical confirmation.\n" + _table(
                     ["rsid", "genotype", "gene", "alt_allele", "copies", "significance", "stars",
                      "conditions"],
@@ -204,9 +223,9 @@ class Toolbox:
         if "pathways" not in self._tables():
             return "Reactome data not loaded (run: genestudy fetch-reactome)."
         hits = pathways.pathway_hits(self.genome_db, self.reference_db, top_level=category)
-        return _table(["genes", "category", "pathway", "gene_symbols"],
+        return self._caveat(_table(["genes", "category", "pathway", "gene_symbols"],
                       [[len(h.genes), h.top_level, h.name, ", ".join(sorted(h.genes))]
-                       for h in hits])
+                       for h in hits]))
 
     def trace_metabolism(self, molecule: str) -> str:
         if "reactions" not in self._tables():
@@ -238,7 +257,7 @@ class Toolbox:
         out.append(f"User's SNPs with risk/ClinVar alleles in {symbol}: "
                    + (", ".join(sorted(findings)) or "none")
                    + ". Use lookup_snp for details.")
-        return "\n".join(out)
+        return self._caveat("\n".join(out))
 
     def data_sources(self) -> str:
         with self._conn() as c:
