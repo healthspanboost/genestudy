@@ -1,5 +1,7 @@
 # Node prompt (draft 2)
 
+Implemented in `src/genestudy/investigate/prompts.py` (that copy is authoritative).
+
 Model: `node` role (default Haiku). Called once per tree node by the investigation code.
 
 ## System prompt
@@ -75,7 +77,7 @@ Genome evidence:
 
 Returned in a fixed structure (enforced by the API, not by the prompt):
 `facts[]` (text, source), `genome_evidence[]` (rsid, genotype, copies, label, reason),
-`levers[]` (lever, basis, source), `children[]` (name, type, relation, source,
+`levers[]` (lever, basis, source), `children[]` (name, type, relation, genes, source,
 verified, rank, reason), `assessment` (affected, fixed_in_dna, reasoning).
 
 The code turns the assessment, levers and children into the node's status.

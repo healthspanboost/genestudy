@@ -1,6 +1,6 @@
 # Root-cause investigation: design
 
-Status: agreed design, not yet implemented.
+Status: agreed design; implementation in progress (phases 1-4 done).
 
 ## Goal
 
@@ -164,6 +164,28 @@ Categories that count as non-medical: diet, supplements, lifestyle, avoidance.
 
 When a root cause is fixed in DNA and not modifiable, say so plainly and fall back to
 tier 2. Never force a remedy story the evidence doesn't support.
+
+## Engine (implemented, phase 4)
+
+`src/genestudy/investigate/`: `tree.py` (node records, statuses, limits), `engine.py`
+(the search), `prompts.py` (node prompt and output schema). Decisions made while building:
+
+- **Breadth-first**, one level at a time; node calls within a level run in parallel
+  (4 workers), and results are applied in queue order so runs are repeatable.
+- **"No data" rule**: a gene with nothing on the chip is a dead end; a molecule or
+  process has no genotype of its own, so its requirements are still explored.
+- **Affected + levers** → actionable, and children are still explored (a lever may fail
+  the evidence check; a deeper cause may be the real root).
+- Children carry **gene symbols**, so code can look up the person's genotypes for them.
+- A child counts as verified only if the model says so **and** its source isn't
+  "model knowledge".
+- Node tools: trace_metabolism, cofactor_uses, gene_info, gene_regulators,
+  nutrient_sensors, plus the PubMed tools unless disabled. No genotype tools: code does that.
+- Cited PMIDs that never appeared in a tool output for that node are recorded as
+  `unretrieved_citations` (used by the rule checks).
+- A failed node (bad JSON, refusal) is marked `error`; the rest of the run continues.
+- Modes: quick (depth 3, 15 nodes, breadth 2, $1), standard (4, 30, 3, $2),
+  deep (5, 60, 4, $5).
 
 ## Limits
 

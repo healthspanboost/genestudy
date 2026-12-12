@@ -1,0 +1,252 @@
+"""The investigation engine. Code runs the recursion: it keeps the tree, enforces the
+limits, detects cycles, looks up the person's genotypes, and calls the model once per
+node with the node prompt. The model judges one node at a time."""
+from __future__ import annotations
+
+import json
+import re
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+from datetime import datetime, timezone
+from typing import Callable
+
+from .. import enzymes
+from ..agent.models import Usage
+from ..agent.providers import Provider, ToolCall
+from ..agent.tools import SPECS as TOOL_SPECS, Toolbox
+from ..pubmed import SPECS as PUBMED_SPECS, PubMedTools
+from . import prompts
+from .tree import (ACTIONABLE, ERROR, EXPANDED, FIXED_IN_DNA, NO_DATA, NOT_AFFECTED, PENDING,
+                   PRUNED, VISITED, Limits, Node, Tree)
+
+# Database tools a node may use. Genotype lookups are done by code, not the model.
+NODE_TOOLS = ("trace_metabolism", "cofactor_uses", "gene_info", "gene_regulators",
+              "nutrient_sensors")
+_PMID = re.compile(r"PMID[:\s#]*(\d{4,9})", re.I)
+_SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9-]{1,14}$")
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _usage_dict(u: Usage | None) -> dict:
+    if u is None:
+        return {}
+    d = asdict(u)
+    d["unpriced"] = sorted(d["unpriced"])
+    return d
+
+
+def parse_json(text: str) -> dict:
+    """The model's final answer. Tolerates code fences that some local models add."""
+    t = text.strip()
+    if t.startswith("```"):
+        t = re.sub(r"^```\w*\s*|\s*```$", "", t)
+    return json.loads(t)
+
+
+class Investigation:
+    def __init__(self, toolbox: Toolbox, make_provider: Callable[[], Provider],
+                 limits: Limits | None = None, pubmed: PubMedTools | None = None,
+                 on_event: Callable[[str, Node, Tree], None] | None = None,
+                 model_name: str = ""):
+        self.toolbox, self.make_provider = toolbox, make_provider
+        self.limits = limits or Limits()
+        self.pubmed = pubmed
+        self.on_event = on_event or (lambda kind, node, tree: None)
+        self.model_name = model_name
+        self.usage = Usage()
+        self._lock = threading.Lock()         # tree usage and events
+        self._pubmed_lock = threading.Lock()  # one PubMed request at a time (rate limit, cache)
+        self.specs = [s for s in TOOL_SPECS if s["name"] in NODE_TOOLS] + \
+            (PUBMED_SPECS if pubmed else [])
+
+    # --- the search ------------------------------------------------------------------
+    def run(self, condition: str, question: str | None = None) -> Tree:
+        tree = Tree(question=question or condition, condition=condition, limits=self.limits,
+                    pubmed=self.pubmed is not None, models={"node": self.model_name},
+                    started=_now())
+        frontier = [tree.add(name=condition, type="condition", depth=0)]
+        done = 0
+        while frontier:
+            batch = []
+            for node in frontier:
+                if done + len(batch) >= self.limits.nodes:
+                    self._prune(tree, node, f"node limit ({self.limits.nodes})")
+                elif self._over_budget():
+                    self._prune(tree, node, f"cost ceiling (${self.limits.max_cost:.2f})")
+                else:
+                    batch.append(node)
+            if not batch:
+                break
+            with ThreadPoolExecutor(max(1, self.limits.workers)) as pool:
+                list(pool.map(lambda n: self._investigate(tree, n), batch))
+            done += len(batch)
+            frontier = []
+            for node in batch:  # in queue order, so results don't depend on thread timing
+                if self._decide(tree, node):
+                    frontier += self._add_children(tree, node)
+        if tree.count(PRUNED) and not tree.stopped:
+            reasons = {n.prune_reason.split(" (")[0] for n in tree.nodes.values()
+                       if n.status == PRUNED and not n.prune_reason.startswith(
+                           ("unverified", "breadth", "depth"))}
+            tree.stopped = ", ".join(sorted(reasons))
+        tree.usage = _usage_dict(self.usage)
+        tree.finished = _now()
+        return tree
+
+    def _over_budget(self) -> bool:
+        return self.limits.max_cost is not None and self.usage.cost >= self.limits.max_cost
+
+    def _prune(self, tree: Tree, node: Node, reason: str) -> None:
+        node.status, node.prune_reason = PRUNED, reason
+
+    def _decide(self, tree: Tree, node: Node) -> bool:
+        """Set the node's status from its assessment. True if its children are explored."""
+        if node.status != PENDING:  # error, or pruned by the budget inside a batch
+            return False
+        lever = ACTIONABLE if node.levers else EXPANDED
+        if node.depth == 0:
+            node.status = lever
+            return True
+        if node.affected == "yes":
+            if node.fixed_in_dna and not node.levers:
+                node.status = FIXED_IN_DNA
+                return False
+            node.status = lever
+            return True
+        if node.affected == "no":
+            node.status = NOT_AFFECTED
+            return False
+        # "no data": a gene with nothing on the chip is a dead end; a molecule or
+        # process has no genotype of its own, so its requirements are still explored.
+        if node.genes:
+            node.status = NO_DATA
+            return False
+        node.status = lever
+        return True
+
+    def _add_children(self, tree: Tree, parent: Node) -> list[Node]:
+        queued: list[Node] = []
+        proposed = sorted(parent.proposed, key=lambda c: (c.get("rank") or 99))
+        for c in proposed:
+            name = (c.get("name") or "").strip()
+            if not name:
+                continue
+            genes = [g.strip().upper() for g in c.get("genes") or []
+                     if _SYMBOL.match(g.strip().upper())]
+            verified = bool(c.get("verified")) and "model knowledge" not in \
+                (c.get("source") or "").lower()
+            kw = dict(name=name, type=c.get("type") or "process", depth=parent.depth + 1,
+                      parent=parent.id, relation=c.get("relation") or "", genes=genes,
+                      source=c.get("source") or "", verified=verified, rank=c.get("rank"),
+                      rank_reason=c.get("reason") or "")
+            if same := tree.find(name):
+                tree.add(**kw, status=VISITED, same_as=same.id)
+            elif not verified:
+                tree.add(**kw, status=PRUNED, prune_reason="unverified lead")
+            elif parent.depth + 1 > self.limits.depth:
+                tree.add(**kw, status=PRUNED, prune_reason=f"depth limit ({self.limits.depth})")
+            elif len(queued) >= self.limits.breadth:
+                tree.add(**kw, status=PRUNED,
+                         prune_reason=f"breadth limit ({self.limits.breadth}; rank {c.get('rank')})")
+            else:
+                queued.append(tree.add(**kw))
+        return queued
+
+    # --- one node ----------------------------------------------------------------
+    def genome_evidence(self, tree: Tree, node: Node) -> str:
+        """The person's genotypes for this node, looked up by code."""
+        if node.depth == 0:
+            return self.toolbox.search_trait(node.name)
+        if not node.genes:
+            return "Not a gene: no genotype applies directly (its genes appear as children)."
+        if "gwas_associations" not in self.toolbox._tables():
+            return self.toolbox._caveat("No GWAS data loaded.")
+        words = {w for w in re.findall(r"[a-z]{5,}", f"{tree.question} {node.name}".lower())}
+        found = enzymes.gene_genotypes(self.toolbox.genome_db, self.toolbox.reference_db,
+                                       node.genes, lambda t: any(w in t.lower() for w in words))
+        return self.toolbox._caveat(enzymes.format_genotypes(found).replace(
+            "Your genotype at these enzymes", "Genotype at this node's genes").replace(
+            "trait about molecules in this pathway", "trait mentions this node or question"))
+
+    def _message(self, tree: Tree, node: Node) -> str:
+        path = " -> ".join(n.name for n in tree.path(node))
+        rel = f", {node.relation} {tree.nodes[node.parent].name}" if node.parent else ""
+        genes = f"; genes: {', '.join(node.genes)}" if node.genes else ""
+        return prompts.NODE_USER.format(question=tree.question, path=path, name=node.name,
+                                        type=node.type + genes, relation=rel,
+                                        evidence=node.genome_text or "none on this chip")
+
+    def _run_tool(self, call: ToolCall) -> tuple[str, bool]:
+        if self.pubmed and call.name in {s["name"] for s in PUBMED_SPECS}:
+            with self._pubmed_lock:
+                return self.pubmed.run(call.name, call.args)
+        if call.name not in NODE_TOOLS:
+            return f"Unknown tool {call.name!r}.", True
+        return self.toolbox.run(call.name, call.args)
+
+    def _investigate(self, tree: Tree, node: Node) -> None:
+        if self._over_budget():
+            self._prune(tree, node, f"cost ceiling (${self.limits.max_cost:.2f})")
+            return
+        node.started, node.model = _now(), self.model_name
+        with self._lock:
+            self.on_event("start", node, tree)
+        provider = None
+        outputs: list[str] = []
+        try:
+            node.genome_text = self.genome_evidence(tree, node)
+            outputs.append(node.genome_text)
+            provider = self.make_provider()
+            provider.start(prompts.NODE_SYSTEM.format(max_tools=self.limits.tool_calls),
+                           self.specs, prompts.NODE_SCHEMA)
+            provider.add_user(self._message(tree, node))
+            used = 0
+            for _ in range(self.limits.tool_calls + 3):
+                step = provider.step()
+                if step.stopped:
+                    raise RuntimeError(step.stopped)
+                if not step.tool_calls:
+                    self._record(node, parse_json(step.text), outputs)
+                    break
+                results = []
+                for call in step.tool_calls:
+                    if used >= self.limits.tool_calls:
+                        results.append((call, prompts.TOOL_LIMIT_NOTE, True))
+                        continue
+                    used += 1
+                    out, err = self._run_tool(call)
+                    outputs.append(out)
+                    node.tool_calls.append({"name": call.name, "args": call.args, "error": err})
+                    results.append((call, out, err))
+                provider.add_tool_results(results)
+            else:
+                raise RuntimeError("no final answer after the tool limit")
+        except Exception as e:  # one failed node must not end the whole run
+            node.status, node.error = ERROR, f"{type(e).__name__}: {e}"
+        finally:
+            u = getattr(provider, "usage", None)
+            node.usage = _usage_dict(u)
+            node.finished = _now()
+            with self._lock:
+                if u is not None:
+                    self.usage += u
+                self.on_event("done", node, tree)
+
+    def _record(self, node: Node, out: dict, tool_outputs: list[str]) -> None:
+        node.facts = out.get("facts") or []
+        node.genome_evidence = out.get("genome_evidence") or []
+        node.levers = out.get("levers") or []
+        node.proposed = out.get("children") or []
+        a = out.get("assessment") or {}
+        node.affected = a.get("affected") or "no data"
+        node.fixed_in_dna = bool(a.get("fixed_in_dna"))
+        node.reasoning = a.get("reasoning") or ""
+        # A cited PMID must have appeared in something a tool returned for this node.
+        seen = set(re.findall(r"\d{4,9}", "\n".join(tool_outputs)))
+        cited = [p for item in (*node.facts, *node.levers, *node.proposed)
+                 for p in _PMID.findall(item.get("source") or "")]
+        node.unretrieved_citations = sorted({p for p in cited if p not in seen})
