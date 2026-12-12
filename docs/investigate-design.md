@@ -112,6 +112,13 @@ Each prompt has its own model setting.
   AhR <- cruciferous compounds, FXR <- bile acids, SREBP <- cholesterol. When a node's
   regulator is in the table, the node prompt flags it as a lever automatically.
   Easy for contributors to review and extend.
+- **Implemented (phase 3)**: `src/genestudy/regulation.py`, loaded by `fetch-reactome`
+  from OmniPath (~65k links, ~80k rows once complexes are split into members; refreshed
+  monthly). Curated tables in `src/genestudy/data/`: 22 nutrient-sensing entries, each
+  PMID checked against its title in PubMed, and 33 upper limits. Agent tools:
+  `gene_regulators` (flags NUTRIENT LEVER), `nutrient_sensors`, `upper_limit`.
+  The upper-limit values were written from the IOM tables (ods.od.nih.gov blocks
+  automated access) and need a human check against the ODS page.
 
 ## PubMed tool
 

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from .download import DownloadError
 
-from . import clinvar, cofactors, enzymes, files, gwas, match, parser, pathways, reactions, reactome, store, synthetic
+from . import clinvar, cofactors, enzymes, files, gwas, match, parser, pathways, reactions, reactome, regulation, store, synthetic
 
 
 def _main(argv: list[str] | None = None) -> None:
@@ -50,8 +50,8 @@ def _main(argv: list[str] | None = None) -> None:
                     help="Any significance (default: pathogenic, risk factor, drug response)")
 
     fr = sub.add_parser("fetch-reactome",
-                        help="Download/refresh Reactome pathways and reactions, gene, molecule and "
-                             "enzyme cofactor info")
+                        help="Download/refresh Reactome pathways and reactions, gene, molecule, "
+                             "enzyme cofactor and gene regulation (CollecTRI) info")
     fr.add_argument("--ref", default="reference.db")
     fr.add_argument("--dir", help="Folder with files you downloaded yourself; they are used "
                                   "instead of downloading, and anything missing is downloaded")
@@ -164,7 +164,8 @@ def _run(args: argparse.Namespace) -> None:
         cache = Path(args.ref).parent / ".cache"
         failed = []
         for label, mod, c in (("pathways", reactome, conn), ("reactions", reactions, rconn),
-                              ("cofactors", cofactors, cofactors.connect(args.ref))):
+                              ("cofactors", cofactors, cofactors.connect(args.ref)),
+                              ("regulation", regulation, regulation.connect(args.ref))):
             try:
                 updated, counts = mod.fetch(c, cache, force=args.force,
                                             local_dir=Path(args.dir) if args.dir else None)

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from .. import cofactors, enzymes, files, match, pathways, reactions
+from .. import cofactors, enzymes, files, match, pathways, reactions, regulation
 
 MAX_ROWS = 30
 
@@ -81,6 +81,33 @@ SPECS: list[dict[str, Any]] = [
         "name": "gene_info",
         "description": "Description of a gene and the user's findings within it.",
         "parameters": _obj({"symbol": {"type": "string", "description": "e.g. MTHFR"}}, ["symbol"]),
+    },
+    {
+        "name": "gene_regulators",
+        "description": "Transcription factors that switch a gene on or off (CollecTRI, curated "
+                       "from the literature): effect (activates/represses), evidence (number of "
+                       "supporting source records) and PMIDs. Regulators known to sense a nutrient "
+                       "are flagged as NUTRIENT LEVER with the nutrient and a citation. Set "
+                       "targets=true to list the genes a transcription factor controls instead.",
+        "parameters": _obj({
+            "gene": {"type": "string", "description": "Gene symbol, e.g. LCT, HMOX1"},
+            "targets": {"type": "boolean", "description": "Default false"},
+        }, ["gene"]),
+    },
+    {
+        "name": "nutrient_sensors",
+        "description": "Curated list of gene regulators that a nutrient (or its lack) switches: "
+                       "e.g. VDR by vitamin D, NRF2 (NFE2L2) by sulforaphane, MTF1 by zinc. "
+                       "Search by nutrient, food or regulator; an empty query lists all.",
+        "parameters": _obj({"query": {"type": "string"}}, ["query"]),
+    },
+    {
+        "name": "upper_limit",
+        "description": "Official safe upper intake limit for a vitamin or mineral (adults; "
+                       "Institute of Medicine / NIH Office of Dietary Supplements), with what it "
+                       "applies to (e.g. supplements only) and key cautions.",
+        "parameters": _obj({"nutrient": {"type": "string", "description": "e.g. zinc, vitamin D"}},
+                           ["nutrient"]),
     },
     {
         "name": "data_sources",
@@ -258,6 +285,47 @@ class Toolbox:
                    + (", ".join(sorted(findings)) or "none")
                    + ". Use lookup_snp for details.")
         return self._caveat("\n".join(out))
+
+    def gene_regulators(self, gene: str, targets: bool = False) -> str:
+        if "tf_targets" not in self._tables():
+            return "Gene regulation data not loaded (run: genestudy fetch-reactome)."
+        gene = gene.strip().upper()
+        with sqlite3.connect(self.reference_db) as c:
+            links = (regulation.targets_of if targets else regulation.regulators_of)(c, gene)
+        if not links:
+            return (f"No curated targets for {gene}: it may not be a transcription factor."
+                    if targets else f"No curated transcription factors regulate {gene}.")
+        out = []
+        if targets:
+            if s := regulation.sensor_for(gene):
+                out.append(f"NUTRIENT LEVER: {s.line()}")
+            out.append(f"Genes regulated by {gene} ({len(links)}, best supported first):")
+            rows = [[l.target + (f" (as {l.complex})" if l.complex else ""), l.effect,
+                     l.effort, ", ".join(l.pmids[:3])] for l in links]
+            out.append(_table(["target", "effect", "evidence", "PMIDs"], rows))
+            return "\n".join(out)
+        sensors = {l.tf: s for l in links if (s := regulation.sensor_for(l.tf))}
+        for tf, s in sensors.items():
+            out.append(f"NUTRIENT LEVER: {s.line()}")
+        out.append(f"Transcription factors regulating {gene} ({len(links)}, best supported "
+                   "first; evidence = supporting source records):")
+        rows = [[l.label(), l.effect, l.effort, ", ".join(l.pmids[:3]),
+                 "yes" if l.tf in sensors else ""] for l in links]
+        out.append(_table(["regulator", "effect", "evidence", "PMIDs", "nutrient lever"], rows))
+        return "\n".join(out)
+
+    def nutrient_sensors(self, query: str) -> str:
+        found = regulation.find_sensors(query) if query.strip() else regulation.nutrient_sensors()
+        if not found:
+            return "No nutrient-sensing regulator matches that. Try an empty query to list all."
+        return "\n".join(s.line() for s in found)
+
+    def upper_limit(self, nutrient: str) -> str:
+        u = regulation.find_upper_limit(nutrient)
+        if u is None:
+            return (f"No official upper limit on file for {nutrient!r}. That is not evidence of "
+                    "safety; check the NIH Office of Dietary Supplements fact sheet.")
+        return f"{u.text()}\n{regulation.SOURCE_NOTE}"
 
     def data_sources(self) -> str:
         with self._conn() as c:

@@ -1,0 +1,6 @@
+source	target	source_genesymbol	target_genesymbol	is_directed	is_stimulation	is_inhibition	consensus_direction	consensus_stimulation	consensus_inhibition	references	curation_effort
+Q16236	P09601	NFE2L2	HMOX1	True	True	False	True	True	False	CollecTRI:111;TRRUST:111;CollecTRI2:222	3034
+O14867	P09601	BACH1	HMOX1	True	False	True	True	False	True	CollecTRI:333	180
+COMPLEX:P05412_P01100	P09601	JUN_FOS	HMOX1	True	True	False	True	True	False	CollecTRI:444	90
+Q99626	P09848	CDX2	LCT	True	True	False	True	True	False	CollecTRI:555;DoRothEA:555	26
+P11473	P12931	VDR	SRC	True	False	False	True	False	False		1

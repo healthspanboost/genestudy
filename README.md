@@ -33,7 +33,7 @@ docker run --rm -v ~/my-genome:/data genestudy clinvar
 
 > Consumer chips often mis-call rare variants. Treat any ClinVar finding as a reason to get a clinical test, not as a diagnosis.
 
-Add [Reactome](https://reactome.org) pathways (plus NCBI gene info, ~45 MB) to see which biological pathways your findings touch:
+Add [Reactome](https://reactome.org) pathways (plus NCBI gene info, enzyme cofactors and gene regulation, ~60 MB) to see which biological pathways your findings touch:
 
 ```bash
 docker run --rm -v ~/my-genome:/data genestudy fetch-reactome --ref reference.db
@@ -120,6 +120,8 @@ resources you relied on, using the citation each provider asks for (linked below
 | [HGNC](https://www.genenames.org) | HUGO Gene Nomenclature Committee | Official gene names | Free to use, [HGNC terms](https://www.genenames.org/about/) |
 | [ChEBI](https://www.ebi.ac.uk/chebi/) | EMBL-EBI | Molecule names and synonyms | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (attribution required) |
 | [UniProt](https://www.uniprot.org) | UniProt Consortium | Enzyme cofactors | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (attribution required) |
+| [CollecTRI](https://github.com/saezlab/CollecTRI) via [OmniPath](https://omnipathdb.org) | Saez-Rodriguez lab | Which transcription factors regulate each gene | Licenses of its underlying resources; downloaded with OmniPath's filter for resources that permit commercial use |
+| [PubMed](https://pubmed.ncbi.nlm.nih.gov) / [PMC](https://www.ncbi.nlm.nih.gov/pmc/) (E-utilities) | NCBI | Live literature search during investigations; nothing is stored beyond a local cache | Abstracts: [NCBI policy](https://www.ncbi.nlm.nih.gov/home/about/policies/); full texts: each article's own license |
 
 How to cite: [GWAS Catalog](https://www.ebi.ac.uk/gwas/docs/about),
 [ClinVar](https://www.ncbi.nlm.nih.gov/clinvar/docs/maintenance_use/),
@@ -127,10 +129,14 @@ How to cite: [GWAS Catalog](https://www.ebi.ac.uk/gwas/docs/about),
 [NCBI Gene](https://www.ncbi.nlm.nih.gov/gene/),
 [HGNC](https://www.genenames.org/about/),
 [ChEBI](https://www.ebi.ac.uk/chebi/aboutChebiForward.do),
-[UniProt](https://www.uniprot.org/help/publications).
+[UniProt](https://www.uniprot.org/help/publications),
+CollecTRI (Müller-Dott et al., *Nucleic Acids Research* 2023, [repository](https://github.com/saezlab/CollecTRI)).
 
-Planned (see `docs/investigate-design.md`): **PubMed** (NCBI E-utilities) for literature
-search, and **CollecTRI** for gene regulation; their terms will be listed here when added.
+Two small tables are curated in this repository (`src/genestudy/data/`) and welcome
+corrections: **nutrient-sensing regulators** (each row cites a review by PMID) and
+**safe upper intake limits** (Institute of Medicine / National Academies Dietary
+Reference Intakes for adults, as summarised by the
+[NIH Office of Dietary Supplements](https://ods.od.nih.gov/HealthInformation/nutrientrecommendations.aspx)).
 
 23andMe is a trademark of 23andMe, Inc. genestudy is an independent project, not
 affiliated with or endorsed by 23andMe or any of the providers above.
