@@ -96,7 +96,7 @@ def test_recursion_statuses_and_pruning(tmp_path):
     assert "rs1800562" in n["HFE"].genome_text
     assert "Not a gene" in n["hepcidin"].genome_text
     assert "Path: iron overload -> HFE" in seen["HFE"]
-    assert n["HFE"].usage["calls"] == 1 and tree.usage["calls"] == 5
+    assert n["HFE"].usage["calls"] == 1 and tree.usage["total"]["calls"] == 5 and tree.usage["node"]["calls"] == 5
     json.dumps(tree.to_dict())
 
 

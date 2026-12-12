@@ -1,0 +1,108 @@
+"""The synthesis step: turn the finished tree into the person's report."""
+from __future__ import annotations
+
+import json
+import re
+from typing import TYPE_CHECKING
+
+from . import prompts
+from .tree import ERROR, PENDING, PRUNED, VISITED, Tree
+
+if TYPE_CHECKING:
+    from .engine import Investigation
+
+_REF = re.compile(r"\[((?:n|L)\d+)\]")
+
+
+def coverage(tree: Tree) -> dict:
+    """Counts the report quotes, so 'no finding' reads as 'no data'."""
+    examined = [n for n in tree.nodes.values() if n.status not in (PENDING, PRUNED, VISITED)]
+    genes = sorted({g for n in examined for g in n.genes})
+    with_data = sorted({g for n in examined for g in n.genes_with_data})
+    pruned: dict[str, int] = {}
+    for n in tree.nodes.values():
+        if n.status == PRUNED:
+            reason = n.prune_reason.split(" (")[0]
+            pruned[reason] = pruned.get(reason, 0) + 1
+    return {"nodes_examined": len(examined), "genes_examined": len(genes),
+            "genes_with_variants_on_chip": len(with_data), "genes_without_data": len(genes) - len(with_data),
+            "pruned": pruned, "errors": sum(n.status == ERROR for n in tree.nodes.values()),
+            "levers": len(tree.levers),
+            "levers_researched": sum(lv.status == "researched" for lv in tree.levers),
+            "pubmed": tree.pubmed}
+
+
+def compact(tree: Tree) -> dict:
+    """What the synthesis model sees: content, not run details."""
+    nodes = []
+    for n in tree.nodes.values():
+        d = {"id": n.id, "name": n.name, "type": n.type,
+             "path": " -> ".join(p.name for p in tree.path(n)), "status": n.status}
+        if n.relation:
+            d["relation"] = n.relation
+        if n.status in (PRUNED, VISITED):
+            d.update(reason=n.prune_reason or f"same as {n.same_as}", verified=n.verified)
+            nodes.append(d)
+            continue
+        d.update(genes=n.genes, facts=n.facts, genome_evidence=n.genome_evidence,
+                 affected=n.affected, fixed_in_dna=n.fixed_in_dna, reasoning=n.reasoning,
+                 levers=[l.get("lever_id") or l.get("lever") for l in n.levers])
+        if n.error:
+            d["error"] = n.error
+        nodes.append(d)
+    levers = [{"id": lv.id, "lever": lv.lever, "basis": lv.basis, "nodes": lv.nodes,
+               "status": lv.status, "reason": lv.prune_reason or lv.error,
+               "remedies": [{k: v for k, v in r.items() if k != "unretrieved_citations"}
+                            for r in lv.remedies],
+               "rejected": lv.rejected} for lv in tree.levers]
+    return {"nodes": nodes, "levers": levers}
+
+
+def message(tree: Tree) -> str:
+    l = tree.limits
+    return (f"Question: {tree.question}\n"
+            f"Limits: depth {l.depth}, {l.nodes} nodes, {l.breadth} children per node"
+            + (f"; stopped early by: {tree.stopped}" if tree.stopped else "") + "\n"
+            f"Coverage: {json.dumps(tree.coverage)}\n"
+            + ("" if tree.pubmed else "PubMed was turned off: remedies were not researched.\n")
+            + f"Tree:\n{json.dumps(compact(tree), ensure_ascii=False)}")
+
+
+def check(tree: Tree, report: str) -> list[str]:
+    known = set(tree.nodes) | {lv.id for lv in tree.levers}
+    issues = [f"reference [{r}] is not in the tree" for r in sorted(set(_REF.findall(report)))
+              if r not in known]
+    for section in ("Bottom line", "What may help", "What we couldn't check"):
+        if not re.search(rf"^#+\s*{re.escape(section)}", report, re.M | re.I):
+            issues.append(f"missing section: {section}")
+    return issues
+
+
+def bottom_line(report: str) -> str:
+    m = re.search(r"^#+\s*Bottom line\s*$(.*?)(?=^#)", report + "\n#", re.M | re.S | re.I)
+    return (m.group(1) if m else report[:600]).strip()
+
+
+def write(inv: "Investigation", tree: Tree) -> None:
+    from .engine import _usage_dict
+    tree.coverage = coverage(tree)
+    if not inv.make_synthesis:
+        return
+    provider = None
+    try:
+        provider = inv.make_synthesis()
+        provider.start(prompts.SYNTHESIS_SYSTEM, [])
+        provider.add_user(message(tree))
+        step = provider.step()
+        if step.stopped:
+            raise RuntimeError(step.stopped)
+        tree.report = step.text.strip()
+        tree.report_issues = check(tree, tree.report)
+    except Exception as e:
+        tree.report_issues = [f"report not written: {type(e).__name__}: {e}"]
+    finally:
+        u = getattr(provider, "usage", None)
+        if u is not None:
+            inv.usage += u
+            inv.role_usage["synthesis"] += u
+        tree.models["synthesis"] = inv.model_names.get("synthesis", "")

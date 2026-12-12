@@ -1,5 +1,7 @@
 # Intervention prompt (draft 2)
 
+Implemented in `src/genestudy/investigate/prompts.py` (that copy is authoritative).
+
 Model: `intervention` role (default Sonnet). Called once per lever flagged by a node.
 
 ## System prompt

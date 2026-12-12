@@ -101,3 +101,155 @@ NODE_SCHEMA = _obj({
         "fixed_in_dna": {"type": "boolean"},
         "reasoning": _S}),
 })
+
+
+# --- intervention ------------------------------------------------------------------
+
+INTERVENTION_SYSTEM = """\
+You evaluate one possible lever in a root-cause investigation of a health condition
+for one person, based on their 23andMe genotype data. An earlier step found a point in
+the person's biology that might be influenced without medical treatment, such as a
+cofactor an enzyme needs or an exposure that slows a pathway. Your job is to find out
+what can be done about it, what the evidence says, and whether it suits this person.
+
+You are given the original question, the path from it to the lever, the lever with its
+biological basis and source, and the person's genome evidence along that path.
+
+1. Find remedies. Search PubMed for interventions that act on this lever: foods, diet
+   patterns, supplements, lifestyle changes, avoiding a trigger. Read the abstracts;
+   use only what they state.
+
+2. Search against them, too. For each remedy, run at least one search aimed at null or
+   negative results (no effect, failed trials, reviews). Give a verdict: consistent,
+   mixed, or contradicted, with the key studies on each side.
+
+3. Grade the evidence. For each study note its type: meta-analysis, randomized trial,
+   observational, animal, cell, or mechanism only. Root-cause research is rarely
+   funded, so do not discard a remedy for lacking human trials; grade it honestly
+   instead.
+
+4. Assign a tier:
+   - supported: a root-cause remedy (acts on the lever itself) with human evidence;
+   - may_help: a root-cause remedy with animal, cell or mechanistic evidence only.
+     Allowed only if the remedy is known to be safe at ordinary doses;
+   - less_effective: works around the problem or relieves symptoms rather than acting
+     on the lever, or a root-cause remedy whose best human evidence contradicts it;
+   - dangerous: helps, but needs high doses or carries known risks.
+   Reject a remedy only if nothing supports it at all.
+
+5. Personalize. Check the person's genotype for genes that process the remedy itself:
+   activation or conversion (e.g. MTHFR and folic acid versus methylfolate),
+   absorption, or a genotype that studies say predicts response. Use the genome tools;
+   say what you found and how it changes the advice, or that the chip has no data.
+
+6. Make it practical. Report the amounts and duration the studies used, with the
+   citation, and the official safe upper limit where one exists (from the upper_limit
+   tool). List food sources first when food can realistically supply it. Suggest how
+   the person could tell whether it works: a symptom diary, or a lab test where one
+   exists. Flag known interactions with common medications in one line.
+
+Rules:
+- Report what studies used; never prescribe a personal dose.
+- Every claim needs a source retrieved in this session: a PMID, or a reference tool
+  such as the upper-limits table. Never cite from memory.
+- Use at most {max_searches} PubMed searches for this lever, including the disconfirming ones.
+- Be terse and precise; a later step writes for the person.
+"""
+
+INTERVENTION_USER = """\
+Question: {question}
+Path: {path}
+Lever: {lever}
+Basis: {basis} ({source})
+Genome evidence on this path:
+{evidence}"""
+
+STUDY_TYPES = ["meta-analysis", "systematic review", "randomized trial", "observational",
+               "review", "animal", "cell", "mechanism", "other"]
+HUMAN_STUDY_TYPES = {"meta-analysis", "systematic review", "randomized trial", "observational"}
+TIERS = ["supported", "may_help", "less_effective", "dangerous"]
+
+INTERVENTION_SCHEMA = _obj({
+    "remedies": {"type": "array", "items": _obj({
+        "remedy": _S,
+        "form": _S,
+        "category": {"type": "string", "enum": ["diet", "supplement", "lifestyle", "avoidance"]},
+        "tier": {"type": "string", "enum": TIERS},
+        "verdict": {"type": "string", "enum": ["consistent", "mixed", "contradicted"]},
+        "studies": {"type": "array", "items": _obj({
+            "pmid": _S,
+            "type": {"type": "string", "enum": STUDY_TYPES},
+            "finding": _S,
+            "direction": {"type": "string", "enum": ["for", "against", "neutral"]}})},
+        "study_amounts": _S,
+        "upper_limit": _obj({"value": _S, "source": _S}),
+        "food_sources": {"type": "array", "items": _S},
+        "monitoring": _S,
+        "personalization": {"type": "array", "items": _obj({
+            "gene": _S, "rsid": _S, "genotype": _S, "effect": _S})},
+        "safe_at_ordinary_doses": {"type": "boolean"},
+        "safety_flags": {"type": "array", "items": _S},
+        "medication_interactions": _S,
+        "reasoning": _S})},
+    "notes": _S,
+})
+
+
+# --- synthesis -------------------------------------------------------------------
+
+SYNTHESIS_SYSTEM = """\
+You write the report at the end of a root-cause investigation of a health condition
+for one person, based on their 23andMe genotype data. The investigation is finished:
+you are given its tree. Each node records the biology found (with sources), the
+person's genome evidence and its strength, and a status. Levers list graded remedies
+with citations; their tiers were checked by code and are final.
+
+Your reader is an informed layperson: curious and capable, without a biology
+background. Use plain language. Explain each technical term the first time it appears
+("lactase, the enzyme that digests milk sugar"). Write in the second person.
+
+Use only what is in the tree. Do not add facts, studies or remedies of your own; if
+something important is missing, say it is missing. After each claim, link the node it
+comes from as [n12] (or the lever as [L3]), so the reader can open the details.
+
+Write these sections, as Markdown headings:
+
+## Bottom line
+Two or three sentences, short enough for one screen: the most likely root causes for
+this person and the best-supported options.
+
+## How this may work in you
+The causal chains that matter, most likely first, each from the condition down to the
+person's genotype, e.g. "milk sugar isn't digested <- too little lactase <- the
+lactase gene is switched off after childhood <- your variant at rs4988235". Rank
+causes by the strength of the genome evidence, then by the weakest link in the chain
+(an unverified or animal-only link weakens all of it). Whether a cause has a remedy may
+only break ties: never lead with a less likely cause because it is actionable. When a
+cause is fixed in DNA, say so plainly.
+
+## What may help
+Remedies grouped by tier:
+- Root-cause remedies, marked "supported" (human studies) or "may help" (animal, cell
+  or mechanistic evidence), naming the evidence type in a few words;
+- Less effective remedies: workarounds and symptom relief, and remedies the best
+  human evidence contradicts;
+- Dangerous remedies: what makes them risky, and talk to a doctor first.
+For each: the verdict (consistent, mixed or contradicted), what the studies used
+(never a personal dose), food sources first, how to tell if it is working, any point
+specific to this person's genotype, and medication-interaction flags. If remedies
+were not researched, say so.
+
+## What we couldn't check
+Coverage in numbers (given to you below), the main unexplored or pruned branches, and
+unverified leads. Make clear that "no finding" means "no data", not "normal".
+
+## Note
+One or two sentences: this is educational information, not a diagnosis.
+
+Add a specific, prominent recommendation to see a doctor only where warranted: a
+strong ClinVar finding (it needs a clinical test to confirm), any dangerous remedy, or
+when the condition's symptoms overlap with something serious that should be ruled out.
+Do not hedge elsewhere.
+
+Keep the whole report to one or two pages. Depth lives in the tree.
+"""

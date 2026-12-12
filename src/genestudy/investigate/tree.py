@@ -24,13 +24,16 @@ class Limits:
     breadth: int = 3        # children expanded per node
     max_cost: float | None = 2.00  # USD; None = no ceiling
     tool_calls: int = 6     # per node
+    levers: int = 6         # levers researched by the intervention step
+    searches: int = 8       # PubMed searches per lever
+    lever_tool_calls: int = 16  # all tool calls per lever
     workers: int = 4        # node calls in parallel
 
     @classmethod
     def mode(cls, name: str = "standard", **overrides) -> "Limits":
-        base = {"quick": dict(depth=3, nodes=15, breadth=2, max_cost=1.00),
+        base = {"quick": dict(depth=3, nodes=15, breadth=2, max_cost=1.00, levers=3),
                 "standard": {},
-                "deep": dict(depth=5, nodes=60, breadth=4, max_cost=5.00)}[name]
+                "deep": dict(depth=5, nodes=60, breadth=4, max_cost=5.00, levers=12)}[name]
         return cls(**{**base, **overrides})
 
 
@@ -51,6 +54,7 @@ class Node:
     prune_reason: str = ""
     same_as: str | None = None     # for already-visited nodes
     genome_text: str = ""          # what code looked up and showed the model
+    genes_with_data: list[str] = field(default_factory=list)  # genes with findings on the chip
     facts: list[dict] = field(default_factory=list)
     genome_evidence: list[dict] = field(default_factory=list)
     levers: list[dict] = field(default_factory=list)
@@ -73,6 +77,31 @@ def key(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", name.lower())
 
 
+# Lever statuses
+RESEARCHED = "researched"
+NOT_RESEARCHED = "not_researched"   # PubMed turned off
+
+
+@dataclass
+class Lever:
+    """A possible lever flagged by one or more nodes, researched once by the
+    intervention step. Remedy tiers are final after code's rule checks."""
+    id: str
+    lever: str
+    basis: str
+    source: str
+    nodes: list[str] = field(default_factory=list)
+    status: str = PENDING
+    prune_reason: str = ""
+    remedies: list[dict] = field(default_factory=list)
+    rejected: list[dict] = field(default_factory=list)  # remedy, reason
+    notes: str = ""
+    tool_calls: list[dict] = field(default_factory=list)
+    model: str = ""
+    usage: dict = field(default_factory=dict)
+    error: str = ""
+
+
 @dataclass
 class Tree:
     question: str
@@ -80,6 +109,10 @@ class Tree:
     limits: Limits
     nodes: dict[str, Node] = field(default_factory=dict)
     root: str = "n0"
+    levers: list[Lever] = field(default_factory=list)
+    report: str = ""
+    report_issues: list[str] = field(default_factory=list)
+    coverage: dict = field(default_factory=dict)
     usage: dict = field(default_factory=dict)
     stopped: str = ""              # why the search ended early, if it did
     pubmed: bool = True

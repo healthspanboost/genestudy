@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -16,7 +17,7 @@ from ..agent.models import Usage
 from ..agent.providers import Provider, ToolCall
 from ..agent.tools import SPECS as TOOL_SPECS, Toolbox
 from ..pubmed import SPECS as PUBMED_SPECS, PubMedTools
-from . import prompts
+from . import prompts, remedies, synthesis
 from .tree import (ACTIONABLE, ERROR, EXPANDED, FIXED_IN_DNA, NO_DATA, NOT_AFFECTED, PENDING,
                    PRUNED, VISITED, Limits, Node, Tree)
 
@@ -47,17 +48,53 @@ def parse_json(text: str) -> dict:
     return json.loads(t)
 
 
+def tool_loop(provider: Provider, run_tool: Callable[[ToolCall], tuple[str, bool]],
+              max_calls: int, outputs: list[str], log: list[dict],
+              allow: Callable[[ToolCall], str | None] = lambda call: None) -> dict:
+    """Run the model with tools until it returns its structured answer. Calls beyond
+    `max_calls`, or refused by `allow` (which returns a reason), are not run; the model
+    is told why. Tool outputs are appended to `outputs`, calls to `log`."""
+    used = 0
+    for _ in range(max_calls + 3):
+        step = provider.step()
+        if step.stopped:
+            raise RuntimeError(step.stopped)
+        if not step.tool_calls:
+            return parse_json(step.text)
+        results = []
+        for call in step.tool_calls:
+            refused = prompts.TOOL_LIMIT_NOTE if used >= max_calls else allow(call)
+            if refused:
+                results.append((call, refused, True))
+                continue
+            used += 1
+            out, err = run_tool(call)
+            outputs.append(out)
+            log.append({"name": call.name, "args": call.args, "error": err})
+            results.append((call, out, err))
+        provider.add_tool_results(results)
+    raise RuntimeError("no final answer after the tool limit")
+
+
 class Investigation:
     def __init__(self, toolbox: Toolbox, make_provider: Callable[[], Provider],
                  limits: Limits | None = None, pubmed: PubMedTools | None = None,
-                 on_event: Callable[[str, Node, Tree], None] | None = None,
-                 model_name: str = ""):
+                 on_event: Callable[[str, object, Tree], None] | None = None,
+                 model_name: str = "",
+                 make_intervention: Callable[[], Provider] | None = None,
+                 make_synthesis: Callable[[], Provider] | None = None,
+                 model_names: dict[str, str] | None = None):
+        """`make_provider` builds a fresh provider per node; `make_intervention` and
+        `make_synthesis` do the same for the later steps (None skips that step)."""
         self.toolbox, self.make_provider = toolbox, make_provider
+        self.make_intervention, self.make_synthesis = make_intervention, make_synthesis
         self.limits = limits or Limits()
         self.pubmed = pubmed
         self.on_event = on_event or (lambda kind, node, tree: None)
-        self.model_name = model_name
+        self.model_names = {"node": model_name, **(model_names or {})}
+        self.model_name = self.model_names["node"]
         self.usage = Usage()
+        self.role_usage: dict[str, Usage] = defaultdict(Usage)
         self._lock = threading.Lock()         # tree usage and events
         self._pubmed_lock = threading.Lock()  # one PubMed request at a time (rate limit, cache)
         self.specs = [s for s in TOOL_SPECS if s["name"] in NODE_TOOLS] + \
@@ -93,7 +130,13 @@ class Investigation:
                        if n.status == PRUNED and not n.prune_reason.startswith(
                            ("unverified", "breadth", "depth"))}
             tree.stopped = ", ".join(sorted(reasons))
-        tree.usage = _usage_dict(self.usage)
+        self.on_event("tree_done", None, tree)
+        remedies.research(self, tree)
+        if self.make_intervention:
+            tree.models["intervention"] = self.model_names.get("intervention", "")
+        synthesis.write(self, tree)
+        tree.usage = {"total": _usage_dict(self.usage),
+                      **{r: _usage_dict(u) for r, u in self.role_usage.items()}}
         tree.finished = _now()
         return tree
 
@@ -168,6 +211,7 @@ class Investigation:
         words = {w for w in re.findall(r"[a-z]{5,}", f"{tree.question} {node.name}".lower())}
         found = enzymes.gene_genotypes(self.toolbox.genome_db, self.toolbox.reference_db,
                                        node.genes, lambda t: any(w in t.lower() for w in words))
+        node.genes_with_data = [g for g, f in found.items() if f.snps or f.clinvar]
         return self.toolbox._caveat(enzymes.format_genotypes(found).replace(
             "Your genotype at these enzymes", "Genotype at this node's genes").replace(
             "trait about molecules in this pathway", "trait mentions this node or question"))
@@ -204,27 +248,9 @@ class Investigation:
             provider.start(prompts.NODE_SYSTEM.format(max_tools=self.limits.tool_calls),
                            self.specs, prompts.NODE_SCHEMA)
             provider.add_user(self._message(tree, node))
-            used = 0
-            for _ in range(self.limits.tool_calls + 3):
-                step = provider.step()
-                if step.stopped:
-                    raise RuntimeError(step.stopped)
-                if not step.tool_calls:
-                    self._record(node, parse_json(step.text), outputs)
-                    break
-                results = []
-                for call in step.tool_calls:
-                    if used >= self.limits.tool_calls:
-                        results.append((call, prompts.TOOL_LIMIT_NOTE, True))
-                        continue
-                    used += 1
-                    out, err = self._run_tool(call)
-                    outputs.append(out)
-                    node.tool_calls.append({"name": call.name, "args": call.args, "error": err})
-                    results.append((call, out, err))
-                provider.add_tool_results(results)
-            else:
-                raise RuntimeError("no final answer after the tool limit")
+            out = tool_loop(provider, self._run_tool, self.limits.tool_calls, outputs,
+                            node.tool_calls)
+            self._record(node, out, outputs)
         except Exception as e:  # one failed node must not end the whole run
             node.status, node.error = ERROR, f"{type(e).__name__}: {e}"
         finally:
@@ -234,6 +260,7 @@ class Investigation:
             with self._lock:
                 if u is not None:
                     self.usage += u
+                    self.role_usage["node"] += u
                 self.on_event("done", node, tree)
 
     def _record(self, node: Node, out: dict, tool_outputs: list[str]) -> None:

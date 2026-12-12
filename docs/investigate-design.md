@@ -1,6 +1,6 @@
 # Root-cause investigation: design
 
-Status: agreed design; implementation in progress (phases 1-4 done).
+Status: agreed design; implementation in progress (phases 1-5 done).
 
 ## Goal
 
@@ -186,6 +186,28 @@ tier 2. Never force a remedy story the evidence doesn't support.
 - A failed node (bad JSON, refusal) is marked `error`; the rest of the run continues.
 - Modes: quick (depth 3, 15 nodes, breadth 2, $1), standard (4, 30, 3, $2),
   deep (5, 60, 4, $5).
+
+## Intervention and synthesis steps (implemented, phase 5)
+
+`remedies.py` and `synthesis.py` in `src/genestudy/investigate/`.
+
+- **Levers** from actionable nodes are deduplicated by name, ordered by the node's genome
+  evidence (strong, direct, weak) then depth, and researched once each (6 per run; 3 in
+  quick, 12 in deep). Each gets the intervention prompt with PubMed, `upper_limit` and
+  the genome tools; at most 8 PubMed searches and 16 tool calls.
+- **Rules enforced by code** after the model answers:
+  - a study whose PMID wasn't retrieved in this run is dropped (recorded);
+  - no supporting retrieved study left → remedy rejected, with the reason;
+  - "supported" without a human study in favour → "may help";
+  - root-cause remedy with verdict "contradicted" → "less effective";
+  - "may help" not known safe at ordinary doses → "dangerous";
+  - every dangerous remedy carries "Talk to your doctor before trying this.";
+  - an upper limit not taken from the `upper_limit` tool is removed.
+- **No PubMed** (`--no-pubmed`, `local` preset): levers are listed as not researched,
+  and the report says so.
+- **Synthesis** gets the compact tree (no run details) plus code-computed coverage
+  counts. Code checks the report: every `[n12]` / `[L3]` reference must exist, and the
+  required sections must be present; problems are recorded in `report_issues`.
 
 ## Limits
 

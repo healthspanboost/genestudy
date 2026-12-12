@@ -1,5 +1,7 @@
 # Synthesis prompt (draft 1)
 
+Implemented in `src/genestudy/investigate/prompts.py` (that copy is authoritative).
+
 Model: `synthesis` role (default Sonnet). Called once per investigation, after the
 tree is finished.
 
