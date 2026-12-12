@@ -16,8 +16,8 @@ node at a time, so it can't lose its place, and every step can be logged and ins
 
 Each node (a molecule, enzyme, gene, regulator or process) gets the same investigation:
 
-1. **Biology**: what produces, requires or regulates it (synthesis steps, cofactors,
-   regulating genes).
+1. **Biology**: what produces, requires, regulates or breaks it down (synthesis steps,
+   cofactors, regulating genes, degradation and clearance).
 2. **Genome**: does the user have variants affecting it or its requirements?
 3. **Decide**:
    - *Actionable*: a non-medical intervention can influence it, so research remedies and stop.

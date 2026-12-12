@@ -1,4 +1,4 @@
-# Node prompt (draft 1)
+# Node prompt (draft 2)
 
 Model: `node` role (default Haiku). Called once per tree node by the investigation code.
 
@@ -19,7 +19,9 @@ You are given:
 Do four things.
 
 1. Biology. Establish what this node needs to exist and work: what produces it, what
-   it requires (substrates, cofactors), and what regulates it. Use the database tools
+   it requires (substrates, cofactors), what regulates it, and what breaks it down or
+   clears it (too much breakdown can matter as much as too little production). Use
+   the database tools
    first; search PubMed only when they have no answer. Record every fact with its
    source: a database name or a PMID. You may use your own knowledge to decide where
    to look, but a fact counts only if a tool returned it.
