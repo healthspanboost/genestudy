@@ -1,6 +1,6 @@
 # Root-cause investigation: design
 
-Status: agreed design; implementation in progress (phases 1-6 done).
+Status: agreed design; implementation in progress (phases 1-7 done).
 
 ## Goal
 
@@ -231,6 +231,12 @@ ceiling. Starting values to measure and tune: depth 4, 30 nodes, breadth 3.
 - `genestudy investigate "<condition>"` always runs the full search.
 - In `chat`, the agent may start an investigation for condition questions and says so
   ("Investigating root causes of ..."). Simple lookups stay fast.
+
+Implemented (phase 7): `genestudy investigate "<condition>"` with `--question`,
+`--mode`, `--max-cost`, `--no-pubmed`, `--reports`, and the usual model and logging
+flags. `chat` gets an `investigate` tool (same flags) that the model calls for
+condition questions; the upfront summary is printed when it starts. PubMed queries are
+written to the API log and shown with `--show-data`. Code: `investigate/run.py`.
 
 ## Output
 

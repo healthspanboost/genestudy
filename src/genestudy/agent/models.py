@@ -123,6 +123,35 @@ def estimate(spec: ModelSpec, tokens=CHAT_TOKENS) -> str:
     return f"~${money(lo)}-{money(hi)} per question"
 
 
+# Rough tokens (input, output) per call of each investigation step: low and high.
+STEP_TOKENS = {"node": ((12_000, 1_500), (40_000, 4_000)),
+               "intervention": ((40_000, 3_000), (120_000, 8_000)),
+               "synthesis": ((15_000, 2_500), (40_000, 6_000))}
+
+
+def estimate_investigation(roles: dict[str, ModelSpec], nodes: int, levers: int,
+                           ceiling: float | None = None) -> str:
+    """Cost range for one investigation. Low: a third of the node limit and half the
+    levers at low token use; high: every limit reached at high token use."""
+    roles = {r: roles[r] for r in STEP_TOKENS}
+    if all(s.local for s in roles.values()):
+        return "free (runs on your machine)"
+    if any(not s.local and s.model not in PRICES for s in roles.values()):
+        return "unknown (a model has no known price)"
+    counts = {"node": (max(1, nodes // 3), nodes), "intervention": (max(0, levers // 2), levers),
+              "synthesis": (1, 1)}
+    lo = hi = 0.0
+    for role, s in roles.items():
+        if s.local:
+            continue
+        p = PRICES[s.model]
+        (li, lo_out), (hi_in, hi_out) = STEP_TOKENS[role]
+        lo += counts[role][0] * (li * p[0] + lo_out * p[1]) / 1e6
+        hi += counts[role][1] * (hi_in * p[0] + hi_out * p[1]) / 1e6
+    out = f"~${lo:.2f}-{min(hi, ceiling) if ceiling else hi:.2f}"
+    return out + (f" (stops at ${ceiling:.2f})" if ceiling else "")
+
+
 def config_path(explicit: str | None = None) -> Path | None:
     for p in (explicit, os.environ.get("GENESTUDY_CONFIG"), "genestudy.toml"):
         if p and Path(p).exists():

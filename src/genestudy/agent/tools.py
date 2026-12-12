@@ -133,10 +133,35 @@ def _first(conds: str | None, n: int = 3) -> str:
     return "; ".join(items[:n])
 
 
+INVESTIGATE_SPEC = {
+    "name": "investigate",
+    "description": "Run a root-cause investigation of a specific condition (a disease, allergy "
+                   "or intolerance) in the user's genome: a multi-step search through the "
+                   "biology behind it, the user's variants and research-backed remedies. Takes "
+                   "several minutes and costs more than other tools; use it only when the user "
+                   "asks why they might have a condition or what could help, not for simple "
+                   "lookups. Returns the report.",
+    "parameters": _obj({
+        "condition": {"type": "string", "description": "e.g. 'lactose intolerance'"},
+        "question": {"type": "string", "description": "The user's question, in their words"},
+    }, ["condition", "question"]),
+}
+
+
 @dataclass
 class Toolbox:
     genome_db: Path
     reference_db: Path
+    # Set by chat to allow the agent to start an investigation: (condition, question) -> text.
+    investigator: Callable[[str, str], str] | None = None
+
+    def specs(self) -> list[dict[str, Any]]:
+        return SPECS + ([INVESTIGATE_SPEC] if self.investigator else [])
+
+    def investigate(self, condition: str, question: str) -> str:
+        if not self.investigator:
+            return "Investigations are not available here."
+        return self.investigator(condition, question)
 
     def check(self) -> list[str]:
         """Problems that would make every tool fail; empty when ready. Run before the agent
@@ -338,7 +363,7 @@ class Toolbox:
     def run(self, name: str, args: dict[str, Any]) -> tuple[str, bool]:
         """Execute a tool. Returns (text, is_error)."""
         fn: Callable[..., str] | None = getattr(self, name, None) \
-            if name in {s["name"] for s in SPECS} else None
+            if name in {s["name"] for s in self.specs()} else None
         if fn is None:
             return f"Unknown tool {name!r}.", True
         try:

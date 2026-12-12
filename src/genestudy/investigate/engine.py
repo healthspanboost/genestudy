@@ -125,6 +125,7 @@ class Investigation:
             for node in batch:  # in queue order, so results don't depend on thread timing
                 if self._decide(tree, node):
                     frontier += self._add_children(tree, node)
+                self.on_event("decided", node, tree)
         if tree.count(PRUNED) and not tree.stopped:
             reasons = {n.prune_reason.split(" (")[0] for n in tree.nodes.values()
                        if n.status == PRUNED and not n.prune_reason.startswith(
@@ -134,6 +135,7 @@ class Investigation:
         remedies.research(self, tree)
         if self.make_intervention:
             tree.models["intervention"] = self.model_names.get("intervention", "")
+        self.on_event("writing", None, tree)
         synthesis.write(self, tree)
         tree.usage = {"total": _usage_dict(self.usage),
                       **{r: _usage_dict(u) for r, u in self.role_usage.items()}}

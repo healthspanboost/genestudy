@@ -76,10 +76,26 @@ def _main(argv: list[str] | None = None) -> None:
     cu.add_argument("--ref", default="reference.db")
 
     for name, help_ in (("ask", "Ask one question about your genome"),
-                        ("chat", "Interactive conversation about your genome")):
+                        ("chat", "Interactive conversation about your genome"),
+                        ("investigate", "Root-cause investigation of a condition, with "
+                                        "research-backed remedies")):
         a = sub.add_parser(name, help=help_)
         if name == "ask":
             a.add_argument("question")
+        if name == "investigate":
+            a.add_argument("condition", help="e.g. 'lactose intolerance'")
+            a.add_argument("--question", help="Your question in your own words (optional)")
+        if name in ("chat", "investigate"):
+            a.add_argument("--mode", choices=("quick", "standard", "deep"), default="standard",
+                           help="Investigation size: quick, standard (default) or deep")
+            a.add_argument("--max-cost", type=float, default=-1.0,
+                           help="Stop an investigation at this cost in USD (0 = no limit; "
+                                "default: by mode, $2 for standard)")
+            a.add_argument("--no-pubmed", action="store_true",
+                           help="Don't search PubMed: nothing goes to NCBI, remedies aren't "
+                                "researched (implied when every model runs locally)")
+            a.add_argument("--reports", help="Folder for reports (default: 'reports' next to "
+                                             "the genome database)")
         a.add_argument("--db", default="genome.db")
         a.add_argument("--ref", default="reference.db")
         a.add_argument("--preset", help="Model preset: best, balanced (default), budget, local")
@@ -197,7 +213,7 @@ def _run(args: argparse.Namespace) -> None:
             print(f"{len(h.genes):>3}  {h.top_level} > {h.name}  [{genes}]")
         print(f"-- {len(hits)} pathways (showing {min(len(hits), args.limit)}). "
               "Large pathways naturally collect more genes; counts are not enrichment.")
-    elif args.cmd in ("ask", "chat"):
+    elif args.cmd in ("ask", "chat", "investigate"):
         from .agent.agent import Agent
         from .agent import models
         from .agent.providers import build, chat_override
@@ -217,12 +233,40 @@ def _run(args: argparse.Namespace) -> None:
             print(f"Note: {m}. Answers will be limited until it is.", file=sys.stderr)
         preset, roles = models.resolve(args.preset, args.config,
                                        chat_override(args.provider, args.model, args.base_url))
-        print(models.describe(preset, roles, used=("chat",)), file=sys.stderr)
         log = None
         if args.log:
             from .agent.log import ApiLog
             log = ApiLog(args.log)
             print(f"Logging API traffic to {args.log}", file=sys.stderr)
+        if args.cmd in ("chat", "investigate"):
+            from .investigate import run as inv
+
+            cost = None if args.max_cost == 0 else args.max_cost
+            s = inv.setup(roles, preset, args.mode, cost, args.no_pubmed, log, args.show_data)
+            reports = Path(args.reports) if args.reports else Path(args.db).parent / "reports"
+            cache = Path(args.ref).parent / ".cache"
+
+            def investigate(condition, question=None):
+                print(s.summary(), file=sys.stderr, flush=True)
+                tree, paths = inv.investigate(toolbox, s, condition, question, reports, cache)
+                return tree, paths
+
+            if args.cmd == "investigate":
+                tree, paths = investigate(args.condition, args.question)
+                print(inv.result_text(tree, paths))
+                return
+
+            def from_chat(condition, question):
+                tree, paths = investigate(condition, question)
+                print(inv.result_text(tree, paths), file=sys.stderr, flush=True)
+                return (tree.report or "No report was written.") + \
+                    f"\n\nFiles: {paths['report']} and {paths['html']}"
+            toolbox.investigator = from_chat
+        print(models.describe(preset, roles, used=("chat",)), file=sys.stderr)
+        if args.cmd == "chat":
+            print("Condition questions may start a root-cause investigation "
+                  f"({args.mode} mode); its models and cost are shown when it starts.",
+                  file=sys.stderr)
         agent = Agent(build(roles["chat"], log), toolbox, on_tool=show)
 
         def ask(q):

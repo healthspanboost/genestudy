@@ -71,6 +71,30 @@ Fully local with [Ollama](https://ollama.com) (nothing leaves your machine):
 docker run --rm -it -v ~/my-genome:/data genestudy chat --provider ollama --model llama3.1 --base-url http://host.docker.internal:11434/v1
 ```
 
+### Root-cause investigation
+
+For a specific condition (a disease, an allergy, an intolerance), genestudy can search
+the biology behind it step by step: which genes and molecules it depends on, whether
+you carry variants in them, and which non-medical options research supports for the
+weak points it finds.
+
+```bash
+docker run --rm -e ANTHROPIC_API_KEY -v ~/my-genome:/data genestudy investigate "lactose intolerance"
+```
+
+It prints a short answer and writes a folder in `~/my-genome/reports/` with
+`report.md`, `tree.json` and `tree.html` (open it in a browser to see every step and
+its sources; works offline). In `chat`, questions like "why might I be lactose
+intolerant?" start one automatically, and it says so.
+
+- `--mode quick | standard | deep`: how far it searches (standard: 30 steps, ~$0.40-2.00
+  at `balanced`, stops at $2). `--max-cost 5` raises the ceiling; `0` removes it.
+- Before it starts, it shows the model for each step, where data goes and the estimated cost.
+- Remedies come only from PubMed papers actually retrieved during the run. Searches go
+  to NCBI and contain biology terms only, never your genotypes. `--no-pubmed` turns this
+  off (and it is off with the `local` preset); remedies are then not researched.
+- Expect several minutes per investigation.
+
 ### Choosing models
 
 Pick a preset with `--preset` (or `preset = ...` in a `genestudy.toml` config file; see

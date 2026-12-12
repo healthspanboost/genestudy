@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Callable
 
 from .providers import Provider, ToolCall
-from .tools import SPECS, Toolbox
+from .tools import Toolbox
 
 SYSTEM_PROMPT = """\
 You help a person understand their own genome, from their 23andMe raw data.
@@ -27,6 +27,13 @@ How to answer:
 - Keep answers short and plain-spoken. Lead with the answer, then the evidence.
 """
 
+INVESTIGATE_NOTE = """
+When the person asks why they might have a specific condition, or what could help with
+it, call `investigate` once (it takes minutes). Then answer from its report: lead with
+the bottom line, keep the [n12]/[L3] references out, and point to the report files it
+names. For anything else, use the quicker tools.
+"""
+
 MAX_STEPS = 12
 
 
@@ -34,7 +41,8 @@ class Agent:
     def __init__(self, provider: Provider, toolbox: Toolbox,
                  on_tool: Callable[[ToolCall, str], None] | None = None):
         self.provider, self.toolbox, self.on_tool = provider, toolbox, on_tool
-        provider.start(SYSTEM_PROMPT, SPECS)
+        provider.start(SYSTEM_PROMPT + (INVESTIGATE_NOTE if toolbox.investigator else ""),
+                       toolbox.specs())
 
     def ask(self, question: str) -> str:
         """Answer one question. Afterwards `last_usage` holds its tokens and cost."""
