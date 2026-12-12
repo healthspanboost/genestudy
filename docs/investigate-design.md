@@ -83,6 +83,9 @@ Each prompt has its own model setting.
 - **Practical**: amounts and duration used in studies (cited), safe upper limit,
   food sources first, how to monitor the effect, one-line medication-interaction
   flags. Never a personal dose.
+- Every claim needs a source retrieved in the session: a PMID, or a reference tool.
+  Official safe upper limits come from a small curated table (NIH Office of Dietary
+  Supplements / Institute of Medicine) exposed as an `upper_limit` tool.
 - At most 8 PubMed searches per lever. Draft text: `prompts/intervention.md`.
 
 ## Remedies: three tiers

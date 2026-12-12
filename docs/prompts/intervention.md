@@ -1,4 +1,4 @@
-# Intervention prompt (draft 1)
+# Intervention prompt (draft 2)
 
 Model: `intervention` role (default Sonnet). Called once per lever flagged by a node.
 
@@ -43,14 +43,16 @@ biological basis and source, and the person's genome evidence along that path.
    say what you found and how it changes the advice, or that the chip has no data.
 
 6. Make it practical. Report the amounts and duration the studies used, with the
-   citation, and the official safe upper limit where one exists. List food sources
+   citation, and the official safe upper limit where one exists (from the upper-limits
+   tool). List food sources
    first when food can realistically supply it. Suggest how the person could tell
    whether it works: a symptom diary, or a lab test where one exists. Flag known
    interactions with common medications in one line.
 
 Rules:
 - Report what studies used; never prescribe a personal dose.
-- Every claim needs a PMID you retrieved in this session. Never cite from memory.
+- Every claim needs a source retrieved in this session: a PMID, or a reference tool
+  such as the upper-limits table. Never cite from memory.
 - Use at most 8 PubMed searches for this lever, including the disconfirming ones.
 - Be terse and precise; a later step writes for the person.
 ```
