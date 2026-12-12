@@ -37,6 +37,21 @@ a cofactor or regulator → is there evidence an intervention changes it?
 
 Each prompt has its own model setting.
 
+## Node prompt decisions
+
+- Sees the original question, **its own path from the root** (not the whole tree), and
+  genome evidence **already gathered by code** for the node's genes.
+- Gathers biology from databases first, then PubMed; every fact carries its source.
+- Labels each genome item strong / direct / weak with a reason (code does the lookups,
+  the model judges relevance).
+- **Flags possible levers only**; the intervention prompt judges them against PubMed
+  and assigns the tier. A node can have levers and children at the same time.
+- May propose children from its own knowledge, marked **unverified leads**; they are
+  not expanded until a tool confirms them.
+- Ranks children: genome evidence, then biological importance, then lever potential,
+  then verified. Children beyond the breadth limit are marked pruned, with their rank.
+- At most 6 tool calls per node. Returns a fixed structure. Draft text: `prompts/node.md`.
+
 ## When a node counts as "affected"
 
 | Evidence | Action |
@@ -122,7 +137,7 @@ ceiling. Starting values to measure and tune: depth 4, 30 nodes, breadth 3.
 
 ## Open questions
 
-- Contents of the node, intervention and synthesis prompts.
+- Contents of the intervention and synthesis prompts (node prompt: draft in `prompts/node.md`).
 - PubMed tool: search strategy, abstracts vs full text, how many results per query.
 - Regulation database choice and integration.
 - How to evaluate answers (a set of test conditions; all-Haiku vs `balanced`).
