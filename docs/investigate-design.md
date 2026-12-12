@@ -52,6 +52,18 @@ Each prompt has its own model setting.
   then verified. Children beyond the breadth limit are marked pruned, with their rank.
 - At most 6 tool calls per node. Returns a fixed structure. Draft text: `prompts/node.md`.
 
+## Synthesis prompt decisions
+
+- **Reader**: informed layperson; plain language, terms explained on first use.
+  Technical detail stays in the tree; every claim links to its node.
+- **Only the tree**: adds no facts, studies or remedies of its own.
+- **Order of causes**: genome evidence strength, then chain confidence (weakest link);
+  remedy availability only breaks ties, so the report is honest, not optimistic.
+- **Caution**: one short standing note, plus a specific "see a doctor" only for strong
+  ClinVar findings, dangerous remedies, or symptom overlap with something serious.
+- **Length**: bottom line on one screen; report one to two pages. Gaps shown in
+  numbers so "no finding" reads as "no data". Draft text: `prompts/synthesis.md`.
+
 ## When a node counts as "affected"
 
 | Evidence | Action |
@@ -157,7 +169,7 @@ ceiling. Starting values to measure and tune: depth 4, 30 nodes, breadth 3.
 
 ## Open questions
 
-- Contents of the synthesis prompt (drafts: `prompts/node.md`, `prompts/intervention.md`).
+- Prompt drafts to test and refine: `prompts/node.md`, `prompts/intervention.md`, `prompts/synthesis.md`.
 - PubMed tool: search strategy, abstracts vs full text, how many results per query.
 - Regulation database choice and integration.
 - How to evaluate answers (a set of test conditions; all-Haiku vs `balanced`).
