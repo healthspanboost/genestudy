@@ -133,6 +133,12 @@ Uses NCBI E-utilities (free; no key needed for light use).
   the `local` preset); the report then says remedies were not researched.
 - **Local cache** of searches and abstracts: repeat runs are faster, cheaper and send
   fewer queries.
+- **Retractions**: retraction notices are dropped from results; retracted papers are
+  shown flagged "do not use". Every PMID shown is recorded, so citations can be
+  checked against what was retrieved.
+- **Settings** (optional): `NCBI_API_KEY` raises the rate limit from 3 to 10 requests
+  per second; `GENESTUDY_NCBI_EMAIL` sends a contact email. Searches are cached 30 days.
+- Implemented in `src/genestudy/pubmed.py` (phase 2).
 - **Rate**: at most 3 requests/s (NCBI's limit without a key); an optional free NCBI
   key in the config allows 10/s.
 - **Retractions**: retracted papers are flagged and never used as evidence.
