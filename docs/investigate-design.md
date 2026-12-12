@@ -100,6 +100,31 @@ Each prompt has its own model setting.
   Supplements / Institute of Medicine) exposed as an `upper_limit` tool.
 - At most 8 PubMed searches per lever. Draft text: `prompts/intervention.md`.
 
+## PubMed tool
+
+Uses NCBI E-utilities (free; no key needed for light use).
+
+- **Abstracts by default.** A second tool fetches the free full text of one paper
+  from PubMed Central when a detail is missing from the abstract (typically the dose).
+  Papers without free full text stay abstract-only, labelled as such.
+- **Two stages, like skimming**:
+  1. `pubmed_search`: top 15 by relevance, one line each: PMID, year, title, study type
+     (~600 tokens).
+  2. `pubmed_read`: abstracts for papers the model picks, up to 5 per search.
+- **Human studies first** (PubMed "Humans" filter); widen to animal and cell studies
+  when human results are thin.
+- **Privacy**: queries go to NCBI. Code checks every query contains only biology terms
+  (no genotypes, rsIDs or names). Generic tool name `genestudy`; no email unless the
+  user configures one. Queries appear in `--show-data` and the API log; the pre-run
+  summary says "PubMed searches go to NCBI". `--no-pubmed` turns it off (implied by
+  the `local` preset); the report then says remedies were not researched.
+- **Local cache** of searches and abstracts: repeat runs are faster, cheaper and send
+  fewer queries.
+- **Rate**: at most 3 requests/s (NCBI's limit without a key); an optional free NCBI
+  key in the config allows 10/s.
+- **Retractions**: retracted papers are flagged and never used as evidence.
+- **Recency**: year shown on every result; no hard date cutoff.
+
 ## Remedies: three tiers
 
 1. **Root-cause remedies**: act on the affected step itself. The main recommendations.
@@ -170,7 +195,6 @@ ceiling. Starting values to measure and tune: depth 4, 30 nodes, breadth 3.
 ## Open questions
 
 - Prompt drafts to test and refine: `prompts/node.md`, `prompts/intervention.md`, `prompts/synthesis.md`.
-- PubMed tool: search strategy, abstracts vs full text, how many results per query.
 - Regulation database choice and integration.
 - How to evaluate answers (a set of test conditions; all-Haiku vs `balanced`).
 - Credits/attribution section in the README (required by ChEBI and UniProt licenses).
