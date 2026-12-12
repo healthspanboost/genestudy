@@ -88,3 +88,34 @@ pip install -e ".[all,dev]"
 genestudy --help
 pytest
 ```
+
+## Data sources and credits
+
+genestudy ships **no data**. Each user's copy downloads these public resources directly
+from their providers and builds a local database. We are grateful to the teams who
+make them freely available. If you publish work that uses genestudy, please cite the
+resources you relied on, using the citation each provider asks for (linked below).
+
+| Resource | Provider | Used for | License |
+|---|---|---|---|
+| [GWAS Catalog](https://www.ebi.ac.uk/gwas/) | NHGRI-EBI | SNP-trait associations | Free to use, [EMBL-EBI terms](https://www.ebi.ac.uk/about/terms-of-use) |
+| [ClinVar](https://www.ncbi.nlm.nih.gov/clinvar/) | NCBI | Clinically classified variants | Public domain ([NCBI policy](https://www.ncbi.nlm.nih.gov/home/about/policies/)) |
+| [Reactome](https://reactome.org) | Reactome consortium | Pathways and reactions | [CC0](https://reactome.org/license) |
+| [NCBI Gene](https://www.ncbi.nlm.nih.gov/gene/) | NCBI | Gene symbols and descriptions | Public domain ([NCBI policy](https://www.ncbi.nlm.nih.gov/home/about/policies/)) |
+| [HGNC](https://www.genenames.org) | HUGO Gene Nomenclature Committee | Official gene names | Free to use, [HGNC terms](https://www.genenames.org/about/) |
+| [ChEBI](https://www.ebi.ac.uk/chebi/) | EMBL-EBI | Molecule names and synonyms | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (attribution required) |
+| [UniProt](https://www.uniprot.org) | UniProt Consortium | Enzyme cofactors | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (attribution required) |
+
+How to cite: [GWAS Catalog](https://www.ebi.ac.uk/gwas/docs/about),
+[ClinVar](https://www.ncbi.nlm.nih.gov/clinvar/docs/maintenance_use/),
+[Reactome](https://reactome.org/cite),
+[NCBI Gene](https://www.ncbi.nlm.nih.gov/gene/),
+[HGNC](https://www.genenames.org/about/),
+[ChEBI](https://www.ebi.ac.uk/chebi/aboutChebiForward.do),
+[UniProt](https://www.uniprot.org/help/publications).
+
+Planned (see `docs/investigate-design.md`): **PubMed** (NCBI E-utilities) for literature
+search, and **CollecTRI** for gene regulation; their terms will be listed here when added.
+
+23andMe is a trademark of 23andMe, Inc. genestudy is an independent project, not
+affiliated with or endorsed by 23andMe or any of the providers above.

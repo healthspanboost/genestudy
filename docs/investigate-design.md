@@ -237,4 +237,4 @@ the README so users choose presets on measured trade-offs.
 ## Open questions
 
 - Prompt drafts to test and refine: `prompts/node.md`, `prompts/intervention.md`, `prompts/synthesis.md`.
-- Credits/attribution section in the README (required by ChEBI and UniProt licenses).
+- Keep the README credits table current as sources are added (PubMed, CollecTRI).
