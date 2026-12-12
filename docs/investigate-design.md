@@ -69,9 +69,26 @@ Each prompt has its own model setting.
   actually retrieved, never recalled from memory.
 - Every fact carries its source (database name or PMID).
 
+## Intervention prompt decisions
+
+- **Evidence**: root-cause remedies are *supported* (human studies) or *may help*
+  (animal, cell or mechanistic evidence). Root-cause research is rarely funded, so
+  lack of human trials is graded, not disqualifying. The evidence level is always shown.
+- **Safety guardrail**: "may help" requires the remedy to be safe at ordinary doses;
+  otherwise it goes to the dangerous tier.
+- **Balance**: at least one disconfirming search per remedy; verdict consistent /
+  mixed / contradicted. Contradicted remedies drop to less effective with a note.
+- **Personalization**: checks the person's genotype for genes that process the
+  remedy (form, absorption, response).
+- **Practical**: amounts and duration used in studies (cited), safe upper limit,
+  food sources first, how to monitor the effect, one-line medication-interaction
+  flags. Never a personal dose.
+- At most 8 PubMed searches per lever. Draft text: `prompts/intervention.md`.
+
 ## Remedies: three tiers
 
 1. **Root-cause remedies**: act on the affected step itself. The main recommendations.
+   Sub-labelled *supported* or *may help*.
 2. **Less effective remedies**: workarounds or symptom relief (e.g. lactase pills,
    avoiding dairy).
 3. **Dangerous remedies**: effective but risky (e.g. high-dose iron or vitamin A).
@@ -137,7 +154,7 @@ ceiling. Starting values to measure and tune: depth 4, 30 nodes, breadth 3.
 
 ## Open questions
 
-- Contents of the intervention and synthesis prompts (node prompt: draft in `prompts/node.md`).
+- Contents of the synthesis prompt (drafts: `prompts/node.md`, `prompts/intervention.md`).
 - PubMed tool: search strategy, abstracts vs full text, how many results per query.
 - Regulation database choice and integration.
 - How to evaluate answers (a set of test conditions; all-Haiku vs `balanced`).
