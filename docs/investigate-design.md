@@ -1,6 +1,6 @@
 # Root-cause investigation: design
 
-Status: agreed design; implementation in progress (phases 1-5 done).
+Status: agreed design; implementation in progress (phases 1-6 done).
 
 ## Goal
 
@@ -240,6 +240,12 @@ ceiling. Starting values to measure and tune: depth 4, 30 nodes, breadth 3.
 3. **`tree.json`**: the complete record; machine-readable and comparable across runs and presets.
 4. **`tree.html`**: one self-contained, fully offline file (no external scripts or fonts).
    Collapsible nodes, colour by status, click a node for its details and PubMed links.
+
+Implemented (phase 6) in `investigate/output.py`: each run gets its own folder,
+`reports/<date-time>-<condition>/`. `report.md` links every `[n12]` into `tree.html`
+and lists any failed report checks. `tree.html` has three tabs (tree, report,
+remedies by tier); it loads nothing from outside, and all tree text is inserted as
+plain text, so model output can't inject markup.
 
 ### Node record
 
