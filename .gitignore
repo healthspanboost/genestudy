@@ -1,7 +1,7 @@
 # Never commit personal genetic data
 *.db
 *.sqlite
-data/
+/data/
 genome*.txt
 !tests/**
 __pycache__/

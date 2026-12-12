@@ -1,0 +1,40 @@
+# Tolerable Upper Intake Levels (UL) for adults 19+, from the Dietary Reference Intakes of the
+# Institute of Medicine / National Academies (as summarised by the NIH Office of Dietary
+# Supplements: https://ods.od.nih.gov/HealthInformation/nutrientrecommendations.aspx).
+# Lower limits apply in pregnancy, to children, and on some medications.
+# An empty ul means no UL was set (not proof of safety at any dose).
+# Columns: nutrient | aliases (comma-separated) | ul | unit | applies_to | note
+nutrient	aliases	ul	unit	applies_to	note
+vitamin A	retinol,retinyl,preformed vitamin A	3000	µg RAE	preformed vitamin A (retinol) from food and supplements	Beta-carotene is not counted; high-dose beta-carotene supplements raised lung cancer risk in smokers.
+vitamin C	ascorbic acid,ascorbate	2000	mg	food and supplements
+vitamin D	cholecalciferol,ergocalciferol,vitamin D3,vitamin D2,calciferol	100	µg (4000 IU)	food and supplements
+vitamin E	alpha-tocopherol,tocopherol	1000	mg	supplemental alpha-tocopherol, any form	Equals 1500 IU natural or 1100 IU synthetic vitamin E.
+niacin	vitamin B3,nicotinic acid,nicotinamide	35	mg	supplements and fortified foods	Flushing is the limiting effect; food niacin is not counted.
+vitamin B6	pyridoxine,pyridoxal	100	mg	food and supplements	Nerve damage at high long-term doses.
+folate	folic acid,vitamin B9,folacin	1000	µg	synthetic folic acid from supplements and fortified foods	Food folate is not counted; excess can mask B12 deficiency.
+choline		3500	mg	food and supplements
+calcium		2500	mg	food and supplements, ages 19-50	2000 mg from age 51.
+phosphorus	phosphate	4000	mg	food and supplements, ages 19-70	3000 mg over age 70.
+magnesium		350	mg	supplements and medicines only	Food magnesium is not counted; diarrhoea is the limiting effect.
+iron		45	mg	food and supplements
+zinc		40	mg	food and supplements	Long-term excess causes copper deficiency.
+copper		10	mg	food and supplements
+selenium		400	µg	food and supplements
+iodine		1100	µg	food and supplements
+manganese		11	mg	food and supplements
+molybdenum		2000	µg	food and supplements
+fluoride		10	mg	food and supplements
+boron		20	mg	food and supplements
+nickel		1	mg	soluble nickel salts
+vanadium		1.8	mg	food and supplements
+sodium	salt	2300	mg	food; a chronic disease risk reduction limit, not a toxicity UL	Set in 2019: intake above it raises blood pressure and cardiovascular risk.
+chloride		3600	mg	food
+vitamin K	phylloquinone,menaquinone,vitamin K1,vitamin K2		-	-	Interacts with warfarin.
+thiamin	vitamin B1,thiamine		-	-	
+riboflavin	vitamin B2		-	-	
+vitamin B12	cobalamin,cyanocobalamin,methylcobalamin		-	-	
+pantothenic acid	vitamin B5		-	-	
+biotin	vitamin B7		-	-	High doses distort some lab tests (e.g. thyroid, troponin).
+chromium			-	-	
+potassium			-	-	No UL set for food; supplements can be dangerous with kidney disease or some medicines.
+beta-carotene	carotenoids		-	-	Supplements not advised for smokers.

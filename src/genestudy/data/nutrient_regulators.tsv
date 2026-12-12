@@ -1,0 +1,28 @@
+# Nutrient-sensing gene regulators: transcription factors that a nutrient (or its lack)
+# switches on or off. When an investigation reaches a gene controlled by one of these,
+# the nutrient is a possible lever. Each row cites one review; the title is kept so a
+# reviewer can confirm the PMID points at the right paper. Contributions welcome.
+# Columns: regulator (gene symbols, comma-separated) | signal | effect | food or source | pmid | title
+regulator	signal	effect	food_or_source	pmid	title
+VDR	vitamin D (calcitriol)	activated by	sunlight, fatty fish, egg yolk, vitamin D3 supplements	26681795	Vitamin D: Metabolism, Molecular Mechanism of Action, and Pleiotropic Effects.
+RARA,RARB,RARG	vitamin A (retinoic acid)	activated by	liver, dairy, eggs; beta-carotene from orange and green vegetables	31273085	Retinoic acid signaling pathways.
+RXRA	vitamin A (9-cis retinoic acid); omega-3 DHA	activated by	vitamin A foods; oily fish	17274495	Is 9-cis-retinoic acid the endogenous ligand for the retinoic acid-X receptor?
+PPARA	fatty acids, especially omega-3; fasting	activated by	oily fish, nuts and seeds; fasting	28077274	The role and regulation of the peroxisome proliferator activated receptor alpha in human liver.
+PPARG	long-chain fatty acids	activated by	dietary fats, omega-3 and omega-6 fatty acids	24362249	Regulation of energy metabolism by long-chain fatty acids.
+PPARD	fatty acids; exercise	activated by	dietary fats; endurance exercise	34127848	PPAR control of metabolism and cardiovascular functions.
+NFE2L2	sulforaphane and other plant electrophiles	activated by	broccoli and broccoli sprouts, other cruciferous vegetables, curcumin	26165427	Natural Nrf2 activators in diabetes.
+AHR	indole-3-carbinol, tryptophan metabolites	activated by	cruciferous vegetables; gut bacteria metabolising tryptophan	42639559	Therapeutic potential of nutritional aryl hydrocarbon receptor ligands for respiratory syncytial virus infection
+NR1H4	bile acids	activated by	bile released after fatty meals	28153453	Bile acids and their receptors.
+NR1H3,NR1H2	oxysterols (from cholesterol)	activated by	cellular cholesterol excess	30660701	Oxysterols and nuclear receptors.
+SREBF2	low cellular cholesterol	activated by lack of	(cholesterol in the cell; dietary cholesterol suppresses it)	11591434	Sterol regulatory element-binding proteins (SREBPs): transcriptional regulators of lipid synthetic genes.
+SREBF1	insulin, carbohydrate	activated by	high-carbohydrate meals; polyunsaturated fat suppresses it	12481547	Sterol regulatory element-binding protein family as global regulators of lipid synthetic genes in energy metabolism.
+MLXIPL	glucose, fructose	activated by	sugars and starches	31275349	Carbohydrate Sensing Through the Transcription Factor ChREBP.
+ATF4	amino acid shortage	activated by lack of	low-protein diet, essential amino acid restriction	19800252	ATF4-dependent transcription mediates signaling of amino acid limitation.
+NR1I2	vitamin K2 (menaquinone); plant compounds	activated by	natto, aged cheese; some herbs (e.g. St John's wort)	36028390	New insights into vitamin K biology with relevance to cancer.
+MTF1	zinc	activated by	meat, shellfish, legumes, seeds, zinc supplements	17462582	Understanding the mechanisms of zinc-sensing by metal-response element binding transcription factor-1 (MTF-1).
+HIF1A	oxygen, iron and vitamin C (cofactors of the enzymes that break HIF down)	activated by lack of	low iron or vitamin C stabilises HIF; altitude, anaemia	17627521	Hydroxylation of hypoxia-inducible transcription factors and chemical compounds targeting the HIF-alpha hydroxylases.
+THRA,THRB	thyroid hormone (needs iodine, selenium, iron)	activated by	iodised salt, seafood, dairy; selenium from Brazil nuts, fish	36834802	Selenium, Iodine and Iron-Essential Trace Elements for Thyroid Hormone Synthesis and Metabolism.
+FOXO1,FOXO3	low insulin, fasting	activated by lack of	fasting, lower-carbohydrate meals (insulin switches FOXO off)	29433737	Regulation of FOXO Factors in Mammalian Cells.
+BACH1,NR1D1	heme (needs iron)	repressed by	iron-rich foods; heme inactivates BACH1 and activates Rev-erb	35776402	Heme as a differentiation-regulatory transcriptional cofactor.
+TFEB	nutrient scarcity (low mTORC1 activity)	activated by lack of	fasting, calorie restriction, exercise	27501449	The Lysosome as a Regulatory Hub.
+ESR1,ESR2	soy isoflavones (genistein, daidzein)	activated by	soy foods, other legumes	40725220	Daidzein and Genistein: Natural Phytoestrogens with Potential Applications in Hormone Replacement Therapy.
