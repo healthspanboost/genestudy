@@ -205,8 +205,36 @@ ceiling. Starting values to measure and tune: depth 4, 30 nodes, breadth 3.
 | Pruned | Stopped by a limit (depth, breadth, budget, weak evidence); shown so gaps are visible |
 | Already visited | Link to the existing node; metabolism has many cycles |
 
+## Evaluation
+
+**Answer key from synthetic genomes.** Conditions with well-known genetics, each with a
+planted "affected" genome and an "unaffected" one, e.g. lactose intolerance (LCT/MCM6),
+iron overload (HFE), alcohol flush (ALDH2), folate (MTHFR), caffeine (CYP1A2), vitamin D
+(GC, CYP2R1), B12 absorption (FUT2). Pass = the planted cause is found and ranked first,
+and no cause is invented for the unaffected genome. Objective, repeatable, no private data.
+
+**Rule checks** (code, pass/fail, every run):
+- every cited PMID was retrieved in that run and exists;
+- no genotype or rsID in any PubMed query;
+- every "may help" remedy passed the safety rule; dangerous ones carry the doctor note;
+- every report claim links to a real tree node;
+- limits respected (depth, nodes, cost).
+
+**Quality grading**: Opus scores each report against a short checklist (clarity, honesty
+about evidence, ranking of causes); the maintainer reviews a few reports by hand after
+prompt changes, to keep the grader honest.
+
+**When it runs**:
+- *CI, every change*: replays recorded model and PubMed responses; runs rule and
+  planted-cause checks; free, no API key.
+- *Live, by hand*: when prompts or models change, and before releases. Roughly 10
+  conditions x 2 genomes x each preset; on the order of $1-3 at `balanced` (to be measured).
+
+**Output**: one comparison table per preset: planted causes found / ranked first, false
+causes, rule violations, judge score, cost and time per question. The same table goes in
+the README so users choose presets on measured trade-offs.
+
 ## Open questions
 
 - Prompt drafts to test and refine: `prompts/node.md`, `prompts/intervention.md`, `prompts/synthesis.md`.
-- How to evaluate answers (a set of test conditions; all-Haiku vs `balanced`).
 - Credits/attribution section in the README (required by ChEBI and UniProt licenses).
