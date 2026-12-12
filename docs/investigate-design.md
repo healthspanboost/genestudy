@@ -1,0 +1,129 @@
+# Root-cause investigation: design
+
+Status: agreed design, not yet implemented.
+
+## Goal
+
+When a question is about a specific condition (a disease, an allergy, an intolerance
+to a food), find the most likely root causes *in this person's genome* and
+research-supported ways to alleviate them.
+
+## How it works
+
+A recursive tree search. **Code manages the recursion**: it keeps the tree, enforces
+limits, detects cycles and calls the model once per node. The model only judges one
+node at a time, so it can't lose its place, and every step can be logged and inspected.
+
+Each node (a molecule, enzyme, gene, regulator or process) gets the same investigation:
+
+1. **Biology**: what produces, requires or regulates it (synthesis steps, cofactors,
+   regulating genes).
+2. **Genome**: does the user have variants affecting it or its requirements?
+3. **Decide**:
+   - *Actionable*: a non-medical intervention can influence it, so research remedies and stop.
+   - *Affected, not directly actionable*: each requirement becomes a child node; recurse.
+   - *Not affected / no data*: dead end, record why.
+
+Example: lactose intolerance → lactase (affected) → its synthesis and regulation →
+a cofactor or regulator → is there evidence an intervention changes it?
+
+## Prompts
+
+| Prompt | Job | Default model (`balanced`) |
+|---|---|---|
+| **Node** | Investigate one node; same prompt at every depth | Haiku |
+| **Intervention** | Search PubMed for one actionable node and judge the evidence | Sonnet |
+| **Synthesis** | Turn the finished tree into the answer | Sonnet |
+
+Each prompt has its own model setting.
+
+## When a node counts as "affected"
+
+| Evidence | Action |
+|---|---|
+| ClinVar pathogenic / likely pathogenic in the gene | Expand (strong; note chip false positives) |
+| GWAS hit for a trait involving this molecule or function | Expand (direct) |
+| GWAS hit near the gene for an unrelated trait | Note only, don't expand (weak) |
+| No variant found | "No data", never "normal" |
+
+## Sources
+
+- **Biology**: databases first (Reactome, a regulation database such as TRRUST),
+  PubMed as fallback when a node has no database answer.
+- **Remedies**: always from PubMed via a live search tool, so every citation was
+  actually retrieved, never recalled from memory.
+- Every fact carries its source (database name or PMID).
+
+## Remedies: three tiers
+
+1. **Root-cause remedies**: act on the affected step itself. The main recommendations.
+2. **Less effective remedies**: workarounds or symptom relief (e.g. lactase pills,
+   avoiding dairy).
+3. **Dangerous remedies**: effective but risky (e.g. high-dose iron or vitamin A).
+   Always flagged, with "talk to your doctor".
+
+Categories that count as non-medical: diet, supplements, lifestyle, avoidance.
+
+When a root cause is fixed in DNA and not modifiable, say so plainly and fall back to
+tier 2. Never force a remedy story the evidence doesn't support.
+
+## Limits
+
+Depth, total nodes, breadth (top children per node, by evidence strength) and a cost
+ceiling. Starting values to measure and tune: depth 4, 30 nodes, breadth 3.
+"Quick" and "deep" modes adjust them. Runs without asking for confirmation.
+
+## Model choice (open-source transparency)
+
+- **Presets**: `local` (Ollama only; nothing leaves the machine; free), `budget`
+  (Haiku everywhere), `balanced` (default: Haiku for nodes, Sonnet for intervention
+  and synthesis), `best` (Opus everywhere).
+- **Per-role overrides** in a small config file (`node`, `intervention`, `synthesis`, `chat`).
+- **Before a run**: show the model per role, where data goes (cloud or local) and an
+  estimated cost range.
+- **After a run**: actual tokens and cost, plus a session total.
+- **README**: preset table with typical cost per question, measured on test questions.
+
+## When it runs
+
+- `genestudy investigate "<condition>"` always runs the full search.
+- In `chat`, the agent may start an investigation for condition questions and says so
+  ("Investigating root causes of ..."). Simple lookups stay fast.
+
+## Output
+
+1. **Short answer** in the terminal.
+2. **Report** (Markdown) in `/data/reports/`: bottom line, causal chains with a source
+   on every link, remedies by tier, gaps.
+3. **`tree.json`**: the complete record; machine-readable and comparable across runs and presets.
+4. **`tree.html`**: one self-contained, fully offline file (no external scripts or fonts).
+   Collapsible nodes, colour by status, click a node for its details and PubMed links.
+
+### Node record
+
+- **Identity**: name and type (condition, process, molecule, enzyme, gene, regulator).
+- **Link to parent**: e.g. catalyses, required by, regulates, cofactor of, produces.
+- **Biology facts**, each with its source.
+- **Genome evidence**: variants checked, genotype, copies, strength (strong / direct / weak / no data).
+- **Decision**: status plus the model's short reasoning.
+- **Remedies** (actionable nodes): tier, evidence strength, citations.
+- **Run details**: model, tokens, cost, timestamps.
+
+### Node statuses
+
+| Status | Meaning |
+|---|---|
+| Expanded | Affected; children investigated |
+| Actionable | Remedies attached |
+| Fixed in DNA | Affected but not modifiable |
+| Not affected / No data | Dead end, with reason |
+| Pruned | Stopped by a limit (depth, breadth, budget, weak evidence); shown so gaps are visible |
+| Already visited | Link to the existing node; metabolism has many cycles |
+
+## Open questions
+
+- Contents of the node, intervention and synthesis prompts.
+- PubMed tool: search strategy, abstracts vs full text, how many results per query.
+- Regulation database choice and integration.
+- How to evaluate answers (a set of test conditions; all-Haiku vs `balanced`).
+- Credits/attribution section in the README (required by ChEBI and UniProt licenses).
