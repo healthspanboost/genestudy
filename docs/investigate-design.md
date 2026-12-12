@@ -75,7 +75,7 @@ Each prompt has its own model setting.
 
 ## Sources
 
-- **Biology**: databases first (Reactome, a regulation database such as TRRUST),
+- **Biology**: databases first (Reactome, CollecTRI for gene regulation),
   PubMed as fallback when a node has no database answer.
 - **Remedies**: always from PubMed via a live search tool, so every citation was
   actually retrieved, never recalled from memory.
@@ -99,6 +99,19 @@ Each prompt has its own model setting.
   Official safe upper limits come from a small curated table (NIH Office of Dietary
   Supplements / Institute of Medicine) exposed as an `upper_limit` tool.
 - At most 8 PubMed searches per lever. Draft text: `prompts/intervention.md`.
+
+## Gene regulation data
+
+- **CollecTRI**: ~40k curated transcription factor -> gene links merged from about a
+  dozen sources (TRRUST among them), each with activate/repress direction and PMIDs.
+  Chosen over TRRUST alone (smaller) and OmniPath (broader, more to integrate).
+  Verify license and download source at implementation time.
+- **Nutrient-sensing regulators**: a small curated table in the repo (~20-30 entries,
+  each with a PMID) linking regulators to the nutrients that switch them on, e.g.
+  VDR <- vitamin D, RAR/RXR <- vitamin A, PPARs <- fatty acids, NRF2 <- sulforaphane,
+  AhR <- cruciferous compounds, FXR <- bile acids, SREBP <- cholesterol. When a node's
+  regulator is in the table, the node prompt flags it as a lever automatically.
+  Easy for contributors to review and extend.
 
 ## PubMed tool
 
@@ -195,6 +208,5 @@ ceiling. Starting values to measure and tune: depth 4, 30 nodes, breadth 3.
 ## Open questions
 
 - Prompt drafts to test and refine: `prompts/node.md`, `prompts/intervention.md`, `prompts/synthesis.md`.
-- Regulation database choice and integration.
 - How to evaluate answers (a set of test conditions; all-Haiku vs `balanced`).
 - Credits/attribution section in the README (required by ChEBI and UniProt licenses).
