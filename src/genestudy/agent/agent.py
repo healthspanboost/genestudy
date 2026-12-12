@@ -37,6 +37,22 @@ class Agent:
         provider.start(SYSTEM_PROMPT, SPECS)
 
     def ask(self, question: str) -> str:
+        """Answer one question. Afterwards `last_usage` holds its tokens and cost."""
+        from .models import Usage
+        before = getattr(self.provider, "usage", None) or Usage()
+        before = Usage(before.input, before.output, before.cache_read, before.cache_write,
+                       before.cost, before.calls, set(before.unpriced))
+        try:
+            return self._ask(question)
+        finally:
+            now = getattr(self.provider, "usage", None) or Usage()
+            self.last_usage = Usage(now.input - before.input, now.output - before.output,
+                                    now.cache_read - before.cache_read,
+                                    now.cache_write - before.cache_write,
+                                    now.cost - before.cost, now.calls - before.calls,
+                                    now.unpriced - before.unpriced)
+
+    def _ask(self, question: str) -> str:
         self.provider.add_user(question)
         for _ in range(MAX_STEPS):
             step = self.provider.step()

@@ -2,7 +2,7 @@
 name = "genestudy"
 version = "0.1.0"
 description = "Private, local insights from your own 23andMe raw genome data"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 dependencies = []
 

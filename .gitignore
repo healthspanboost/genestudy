@@ -11,3 +11,4 @@ __pycache__/
 # API logs contain genome-derived data
 *.jsonl
 logs/
+genestudy.toml

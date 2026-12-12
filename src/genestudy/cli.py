@@ -82,8 +82,12 @@ def _main(argv: list[str] | None = None) -> None:
             a.add_argument("question")
         a.add_argument("--db", default="genome.db")
         a.add_argument("--ref", default="reference.db")
-        a.add_argument("--provider", help="anthropic (default), openai or ollama")
-        a.add_argument("--model", help="Model name; default claude-opus-5-5 for anthropic")
+        a.add_argument("--preset", help="Model preset: best, balanced (default), budget, local")
+        a.add_argument("--config", help="Config file with per-role models "
+                                        "(default: genestudy.toml if present)")
+        a.add_argument("--provider", help="Chat model provider: anthropic, openai or ollama "
+                                          "(overrides the preset's chat model)")
+        a.add_argument("--model", help="Chat model name (overrides the preset's chat model)")
         a.add_argument("--base-url", help="OpenAI-compatible endpoint URL")
         a.add_argument("--log", default=os.environ.get("GENESTUDY_LOG"),
                        help="Append every API request/response to this JSONL file "
@@ -194,7 +198,8 @@ def _run(args: argparse.Namespace) -> None:
               "Large pathways naturally collect more genes; counts are not enrichment.")
     elif args.cmd in ("ask", "chat"):
         from .agent.agent import Agent
-        from .agent.providers import from_config
+        from .agent import models
+        from .agent.providers import build, chat_override
         from .agent.tools import Toolbox
 
         def show(call, out):
@@ -209,14 +214,23 @@ def _run(args: argparse.Namespace) -> None:
             raise SystemExit(2)
         for m in toolbox.missing_sources():
             print(f"Note: {m}. Answers will be limited until it is.", file=sys.stderr)
-        provider = from_config(args.provider, args.model, args.base_url)
+        preset, roles = models.resolve(args.preset, args.config,
+                                       chat_override(args.provider, args.model, args.base_url))
+        print(models.describe(preset, roles, used=("chat",)), file=sys.stderr)
+        log = None
         if args.log:
             from .agent.log import ApiLog
-            provider.log = ApiLog(args.log)
+            log = ApiLog(args.log)
             print(f"Logging API traffic to {args.log}", file=sys.stderr)
-        agent = Agent(provider, toolbox, on_tool=show)
+        agent = Agent(build(roles["chat"], log), toolbox, on_tool=show)
+
+        def ask(q):
+            print(agent.ask(q))
+            print(f"[{agent.last_usage.summary()} | session {agent.provider.usage.summary()}]",
+                  file=sys.stderr)
+
         if args.cmd == "ask":
-            print(agent.ask(args.question))
+            ask(args.question)
         else:
             print("Ask about your genome. Ctrl-D or 'exit' to quit.")
             while True:
@@ -227,7 +241,8 @@ def _run(args: argparse.Namespace) -> None:
                 if q.lower() in ("exit", "quit"):
                     break
                 if q:
-                    print("\n" + agent.ask(q))
+                    print()
+                    ask(q)
     elif args.cmd == "matches":
         rows = match.find_matches(args.db, args.ref, args.max_p, args.rsid, args.trait)
         for r in rows[:args.limit]:

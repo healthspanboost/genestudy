@@ -31,7 +31,9 @@ class Step:
 class Provider(Protocol):
     name: str
 
-    def start(self, system: str, tools: list[dict]) -> None: ...
+    usage: "Usage"
+
+    def start(self, system: str, tools: list[dict], output_schema: dict | None = None) -> None: ...
     def add_user(self, text: str) -> None: ...
     def step(self) -> Step: ...
     def add_tool_results(self, results: list[tuple[ToolCall, str, bool]]) -> None: ...
@@ -42,6 +44,14 @@ class _Logged:
     the previous call (no repeated history), then the full response."""
     log = None  # ApiLog | None, set by the caller
     _logged = 0
+    local = False  # True when the model runs on the user's machine (no charge)
+
+    def _record(self, model: str, input: int, output: int, cache_read: int = 0,
+                cache_write: int = 0) -> None:
+        if not hasattr(self, "usage"):
+            from .models import Usage
+            self.usage = Usage()
+        self.usage.add(model, input, output, cache_read, cache_write, local=self.local)
 
     def _log(self, event: str, **data) -> None:
         if self.log:
@@ -77,8 +87,10 @@ class AnthropicProvider(_Logged):
         self.model, self.effort, self.max_tokens = model, effort, max_tokens
         self.messages: list[dict] = []
 
-    def start(self, system: str, tools: list[dict]) -> None:
+    def start(self, system: str, tools: list[dict], output_schema: dict | None = None) -> None:
+        """`output_schema`: JSON schema the final answer must follow (structured output)."""
         self.system = system
+        self.output_schema = output_schema
         self.tools = [{"name": t["name"], "description": t["description"],
                        "input_schema": t["parameters"], "strict": True} for t in tools]
         self._log("start", system=system, tools=self.tools)
@@ -90,12 +102,23 @@ class AnthropicProvider(_Logged):
         kwargs: dict[str, Any] = dict(
             model=self.model, max_tokens=self.max_tokens, system=self.system,
             tools=self.tools, messages=self.messages,
-            output_config={"effort": self.effort},
+            output_config={"effort": self.effort, **(
+                {"format": {"type": "json_schema", "schema": self.output_schema}}
+                if self.output_schema else {})},
             cache_control={"type": "ephemeral"},  # caches the growing conversation prefix
         )
         if self.model in _FALLBACK_MODELS:
             kwargs.update(betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+        if not self.tools:
+            kwargs.pop("tools")
         resp = self._call(self.client.beta.messages.create, **kwargs)
+        u = getattr(resp, "usage", None)
+        if u is not None:
+            # Price by the model that actually answered (a refusal fallback may switch it).
+            self._record(getattr(resp, "model", None) or self.model,
+                         u.input_tokens or 0, u.output_tokens or 0,
+                         getattr(u, "cache_read_input_tokens", 0) or 0,
+                         getattr(u, "cache_creation_input_tokens", 0) or 0)
         # Append the full content (thinking/tool_use blocks must be passed back unchanged).
         self.messages.append({"role": "assistant", "content": resp.content})
         self._logged = len(self.messages)  # the response is already logged in full
@@ -125,7 +148,8 @@ class OpenAICompatProvider(_Logged):
         self.model, self.max_tokens = model, max_tokens
         self.messages: list[dict] = []
 
-    def start(self, system: str, tools: list[dict]) -> None:
+    def start(self, system: str, tools: list[dict], output_schema: dict | None = None) -> None:
+        self.output_schema = output_schema
         self.messages = [{"role": "system", "content": system}]
         self.tools = [{"type": "function", "function": {
             "name": t["name"], "description": t["description"], "parameters": t["parameters"]}}
@@ -137,9 +161,18 @@ class OpenAICompatProvider(_Logged):
         self.messages.append({"role": "user", "content": text})
 
     def step(self) -> Step:
-        resp = self._call(self.client.chat.completions.create,
-                          model=self.model, messages=self.messages, tools=self.tools,
-                          max_tokens=self.max_tokens)
+        kwargs = dict(model=self.model, messages=self.messages, max_tokens=self.max_tokens)
+        if self.tools:
+            kwargs["tools"] = self.tools
+        if self.output_schema:
+            kwargs["response_format"] = {"type": "json_schema", "json_schema": {
+                "name": "result", "schema": self.output_schema, "strict": True}}
+        resp = self._call(self.client.chat.completions.create, **kwargs)
+        if u := getattr(resp, "usage", None):
+            details = getattr(u, "prompt_tokens_details", None)
+            cached = (getattr(details, "cached_tokens", 0) or 0) if details else 0
+            self._record(self.model, (u.prompt_tokens or 0) - cached,
+                         u.completion_tokens or 0, cached)
         choice = resp.choices[0]
         msg = choice.message
         entry: dict[str, Any] = {"role": "assistant", "content": msg.content or ""}
@@ -166,18 +199,43 @@ class OpenAICompatProvider(_Logged):
                                   "content": ("ERROR: " if err else "") + out})
 
 
-def from_config(provider: str | None = None, model: str | None = None,
-                base_url: str | None = None) -> Provider:
-    """Build a provider from arguments, falling back to GENESTUDY_* environment variables."""
-    provider = provider or os.environ.get("GENESTUDY_PROVIDER", "anthropic")
+def build(spec, log=None) -> Provider:
+    """Provider for a models.ModelSpec."""
+    if spec.provider == "anthropic":
+        p: Provider = AnthropicProvider(model=spec.model)
+    elif spec.provider in ("openai", "ollama"):
+        p = OpenAICompatProvider(model=spec.model, base_url=spec.base_url)
+        p.local = spec.local
+    else:
+        raise ValueError(f"Unknown provider {spec.provider!r}: use anthropic, openai or ollama.")
+    p.log = log
+    return p
+
+
+def chat_override(provider: str | None = None, model: str | None = None,
+                  base_url: str | None = None):
+    """The legacy --provider/--model/--base-url flags, as a ModelSpec for the chat role
+    (None when none are given)."""
+    from .models import ModelSpec
+    provider = provider or os.environ.get("GENESTUDY_PROVIDER")
     model = model or os.environ.get("GENESTUDY_MODEL")
     base_url = base_url or os.environ.get("GENESTUDY_BASE_URL")
+    if not (provider or model or base_url):
+        return None
+    provider = {"openai-compatible": "openai"}.get(provider or "anthropic", provider or "anthropic")
     if provider == "anthropic":
-        return AnthropicProvider(model=model or "claude-opus-5-5")
-    if provider in ("openai", "openai-compatible", "ollama"):
+        return ModelSpec("anthropic", model or "claude-opus-5-5")
+    if provider in ("openai", "ollama"):
         if provider == "ollama":
             base_url = base_url or "http://localhost:11434/v1"
         if not model:
             raise ValueError("Set a model (--model or GENESTUDY_MODEL), e.g. llama3.1 for Ollama.")
-        return OpenAICompatProvider(model=model, base_url=base_url)
+        return ModelSpec(provider, model, base_url)
     raise ValueError(f"Unknown provider {provider!r}: use anthropic, openai or ollama.")
+
+
+def from_config(provider: str | None = None, model: str | None = None,
+                base_url: str | None = None) -> Provider:
+    """Kept for compatibility: a chat provider from flags, defaulting to the preset's chat model."""
+    from .models import resolve
+    return build(resolve(chat_override=chat_override(provider, model, base_url))[1]["chat"])

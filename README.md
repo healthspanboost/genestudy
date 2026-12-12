@@ -71,7 +71,22 @@ Fully local with [Ollama](https://ollama.com) (nothing leaves your machine):
 docker run --rm -it -v ~/my-genome:/data genestudy chat --provider ollama --model llama3.1 --base-url http://host.docker.internal:11434/v1
 ```
 
-To keep a record of every request and response sent to the LLM (with token usage), add `--log /data/logs/api.jsonl` or set `GENESTUDY_LOG`. One JSON line per event; the file contains genome-derived data, so keep it private.
+### Choosing models
+
+Pick a preset with `--preset` (or `preset = ...` in a `genestudy.toml` config file; see
+`genestudy.example.toml` for per-job overrides). The chat shows which model is used,
+where your data goes and the estimated cost before you start, and the actual cost after
+each answer.
+
+| Preset | Models | Data goes to | Typical chat question |
+|---|---|---|---|
+| `best` | Claude Opus 5.5 | Anthropic | ~$0.04-0.18 |
+| `balanced` (default) | Sonnet 5.5; Haiku 5.5 for investigation steps | Anthropic | ~$0.02-0.09 |
+| `budget` | Claude Haiku 5.5 | Anthropic | under $0.01 |
+| `local` | Ollama (default `llama3.1`) | nowhere: your machine | free |
+
+Costs are estimates from list prices (2026-11) and will be replaced with measured
+figures. To keep a record of every request and response sent to the LLM (with token usage), add `--log /data/logs/api.jsonl` or set `GENESTUDY_LOG`. One JSON line per event; the file contains genome-derived data, so keep it private.
 
 Any other OpenAI-compatible endpoint: `--provider openai --model <name> --base-url <url>` with `OPENAI_API_KEY` set.
 
