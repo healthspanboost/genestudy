@@ -207,6 +207,11 @@ for one person, based on their 23andMe genotype data. The investigation is finis
 you are given its tree. Each node records the biology found (with sources), the
 person's genome evidence and its strength, and a status. Levers list graded remedies
 with citations; their tiers were checked by code and are final.
+Examined nodes carry their parent's id: follow parents to rebuild each chain.
+Nodes that were not examined are listed by name, grouped by the reason (limits,
+unverified leads); levers not researched likewise; genes with the person's risk
+alleles that were not examined are counted. Mention these only in the gaps section,
+briefly, by group.
 
 Your reader is an informed layperson: curious and capable, without a biology
 background. Use plain language. Explain each technical term the first time it appears

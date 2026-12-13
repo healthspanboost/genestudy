@@ -92,6 +92,7 @@ class Seed:
     exposure: list[str] = field(default_factory=list)     # molecules / sensors
     genome_text: str = ""     # the root's genome evidence, looked up by code
     children: list[dict] = field(default_factory=list)    # verified gene children, ranked
+    other_genes: list[str] = field(default_factory=list)  # more such genes, not made nodes
     context: list[str] = field(default_factory=list)      # lines shown at every node
     words: list[str] = field(default_factory=list)        # for trait relevance at genes
 

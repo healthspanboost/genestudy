@@ -33,29 +33,44 @@ def coverage(tree: Tree) -> dict:
 
 
 def compact(tree: Tree) -> dict:
-    """What the synthesis model sees: content, not run details."""
-    nodes = []
+    """What the synthesis model sees: content, not run details. Examined nodes in full;
+    pruned and already-visited ones as names grouped by reason; levers not researched
+    as names only. The full record stays in tree.json and tree.html."""
+    nodes, skipped, visited = [], {}, []
     for n in tree.nodes.values():
-        d = {"id": n.id, "name": n.name, "type": n.type,
-             "path": " -> ".join(p.name for p in tree.path(n)), "status": n.status}
+        if n.status == PRUNED:
+            reason = n.prune_reason.split(" (")[0]
+            skipped.setdefault(reason, []).append(f"{n.name} [{n.id}, under {n.parent}]")
+            continue
+        if n.status == VISITED:
+            visited.append(f"{n.name} [{n.id}] = {n.same_as}")
+            continue
+        d = {"id": n.id, "name": n.name, "type": n.type, "parent": n.parent,
+             "status": n.status}
         if n.relation:
             d["relation"] = n.relation
-        if n.status in (PRUNED, VISITED):
-            d.update(reason=n.prune_reason or f"same as {n.same_as}", verified=n.verified)
-            nodes.append(d)
-            continue
         d.update(genes=n.genes, facts=n.facts, genome_evidence=n.genome_evidence,
                  affected=n.affected, fixed_in_dna=n.fixed_in_dna, reasoning=n.reasoning,
                  levers=[l.get("lever_id") or l.get("lever") for l in n.levers])
         if n.error:
             d["error"] = n.error
         nodes.append(d)
-    levers = [{"id": lv.id, "lever": lv.lever, "basis": lv.basis, "nodes": lv.nodes,
-               "status": lv.status, "reason": lv.prune_reason or lv.error,
-               "remedies": [{k: v for k, v in r.items() if k != "unretrieved_citations"}
-                            for r in lv.remedies],
-               "rejected": lv.rejected} for lv in tree.levers]
-    return {"nodes": nodes, "levers": levers}
+    levers, other = [], {}
+    for lv in tree.levers:
+        if lv.status != "researched":
+            other.setdefault(lv.prune_reason.split(" (")[0] or lv.status.replace("_", " "),
+                             []).append(f"{lv.lever} [{lv.id}]")
+            continue
+        levers.append({"id": lv.id, "lever": lv.lever, "basis": lv.basis, "nodes": lv.nodes,
+                       "remedies": [{k: v for k, v in r.items() if k != "unretrieved_citations"}
+                                    for r in lv.remedies],
+                       "rejected": lv.rejected})
+    out = {"nodes": nodes, "not_examined": skipped, "already_visited": visited,
+           "levers": levers, "levers_not_researched": other}
+    if tree.seed and tree.seed.other_genes:
+        out["more_genes_with_your_risk_alleles"] = {
+            "count": len(tree.seed.other_genes), "first": tree.seed.other_genes[:15]}
+    return out
 
 
 def message(tree: Tree) -> str:

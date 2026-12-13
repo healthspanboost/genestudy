@@ -269,3 +269,23 @@ def test_missing_data_notes(tmp_path):
     notes = inv_run.data_notes(_toolbox(tmp_path))
     assert any("Gene regulation data" in n for n in notes)
     assert not any("Metabolism data" in n for n in notes)
+
+
+def test_seed_cap_and_compact_tree(tmp_path):
+    from genestudy.investigate import synthesis
+    from genestudy.investigate.tree import Seed
+    tb = _toolbox(tmp_path)
+    kids = [dict(name=f"G{i}", genes=[f"G{i}"], source="GWAS Catalog: your variants")
+            for i in range(10)]
+    seen = {}
+    inv = Investigation(tb, lambda: FakeModel({"c": [answer([child("lead", verified=False)])]},
+                                              seen), Limits(seeds=1, max_cost=None))
+    tree = inv.run("c", "q", Seed(children=kids, genome_text="x"))
+    names = {n.name for n in tree.nodes.values()}
+    assert {"G0", "G1"} <= names and "G2" not in names  # 2 x seeds kept as nodes
+    assert tree.seed.other_genes == [f"G{i}" for i in range(2, 10)]
+    c = synthesis.compact(tree)
+    assert c["more_genes_with_your_risk_alleles"]["count"] == 8
+    assert any(x.startswith("G1 [") for x in c["not_examined"]["seed limit"])
+    assert c["not_examined"]["unverified lead"][0].startswith("lead [")
+    assert all("path" not in n and n["status"] != "pruned" for n in c["nodes"])

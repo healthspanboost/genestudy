@@ -266,6 +266,12 @@ class Investigation:
         """Gene children found by code in the person's variants for the confirmed terms.
         Verified by construction; the best `limits.seeds` are expanded, the rest pruned."""
         queued = []
+        # Runners-up (one seed limit's worth) stay visible as pruned nodes; genes beyond
+        # that are only listed, so a trait with hundreds of hits doesn't flood the tree.
+        keep = 2 * self.limits.seeds
+        tree.seed.other_genes = [c["name"] for c in tree.seed.children[keep:]] + \
+            [g for g in tree.seed.other_genes if g not in {c["name"] for c in tree.seed.children}]
+        tree.seed.children = tree.seed.children[:keep]
         for i, c in enumerate(tree.seed.children, 1):
             kw = dict(name=c["name"], type=c.get("type", "gene"), depth=1, parent=root.id,
                       seeded=True,

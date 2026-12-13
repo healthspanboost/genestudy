@@ -300,7 +300,11 @@ tier 2. Never force a remedy story the evidence doesn't support.
 - **No PubMed** (`--no-pubmed`, `local` preset): levers are listed as not researched,
   and the report says so.
 - **Synthesis** gets the compact tree (no run details) plus code-computed coverage
-  counts. Code checks the report: every `[n12]` / `[L3]` reference must exist, and the
+  counts. Examined nodes go in full with their parent id (no repeated path strings);
+  pruned and already-visited nodes only as names grouped by reason; levers not
+  researched as names. Seeding makes nodes of the top 2 x `seeds` genes only and
+  counts the rest. (A real run had 398 pruned seed nodes, which made the synthesis
+  input 86k tokens and half the run's cost; the same tree now compacts to ~18k.) Code checks the report: every `[n12]` / `[L3]` reference must exist, and the
   required sections must be present; problems are recorded in `report_issues`.
 
 ## Limits
