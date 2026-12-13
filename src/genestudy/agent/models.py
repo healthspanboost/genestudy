@@ -1,7 +1,7 @@
 """Which model handles which job, what it costs, and where the data goes.
 
-Roles: chat (interactive questions), node / intervention / synthesis (the root-cause
-investigation; see docs/investigate-design.md). A preset picks a model per role; a
+Roles: chat (interactive questions), intake (sorting a question into intents), node /
+intervention / synthesis (the root-cause investigation; see docs/investigate-design.md). A preset picks a model per role; a
 config file can override any role.
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import urlparse
 
-ROLES = ("chat", "node", "intervention", "synthesis")
+ROLES = ("chat", "intake", "node", "intervention", "synthesis")
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,8 @@ LOCAL_MODEL = os.environ.get("GENESTUDY_LOCAL_MODEL", "llama3.1")
 
 PRESETS: dict[str, dict[str, ModelSpec]] = {
     "best": {r: CLAUDE("claude-opus-5-5") for r in ROLES},
-    "balanced": {"chat": CLAUDE("claude-sonnet-5-5"), "node": CLAUDE("claude-haiku-5-5"),
+    "balanced": {"chat": CLAUDE("claude-sonnet-5-5"), "intake": CLAUDE("claude-sonnet-5-5"),
+                 "node": CLAUDE("claude-haiku-5-5"),
                  "intervention": CLAUDE("claude-sonnet-5-5"),
                  "synthesis": CLAUDE("claude-sonnet-5-5")},
     "budget": {r: CLAUDE("claude-haiku-5-5") for r in ROLES},

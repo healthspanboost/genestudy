@@ -28,10 +28,13 @@ How to answer:
 """
 
 INVESTIGATE_NOTE = """
-When the person asks why they might have a specific condition, or what could help with
-it, call `investigate` once (it takes minutes). Then answer from its report: lead with
-the bottom line, keep the [n12]/[L3] references out, and point to the report files it
-names. For anything else, use the quicker tools.
+When the person asks why they have a trait or condition, how a food or habit affects
+a trait, how to improve something, or why a lab value is off, use `investigate`. First
+call it with confirmed=false and show the person how their question was understood and
+which terms were found; start it (confirmed=true, their chosen terms) only once they
+agree. It takes minutes. Then answer from its report: lead with the bottom line, keep
+the [n12]/[L3] references out, and point to the report files it names. For anything
+else, use the quicker tools.
 """
 
 MAX_STEPS = 12

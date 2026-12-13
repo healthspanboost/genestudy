@@ -28,12 +28,14 @@ class Limits:
     searches: int = 8       # PubMed searches per lever
     lever_tool_calls: int = 16  # all tool calls per lever
     workers: int = 4        # node calls in parallel
+    seeds: int = 4          # root children seeded from the person's own variants
 
     @classmethod
     def mode(cls, name: str = "standard", **overrides) -> "Limits":
-        base = {"quick": dict(depth=3, nodes=15, breadth=2, max_cost=1.00, levers=3),
+        base = {"quick": dict(depth=3, nodes=15, breadth=2, max_cost=1.00, levers=3, seeds=3),
                 "standard": {},
-                "deep": dict(depth=5, nodes=60, breadth=4, max_cost=5.00, levers=12)}[name]
+                "deep": dict(depth=5, nodes=60, breadth=4, max_cost=5.00, levers=12,
+                             seeds=6)}[name]
         return cls(**{**base, **overrides})
 
 
@@ -77,6 +79,21 @@ def key(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", name.lower())
 
 
+@dataclass
+class Seed:
+    """What the intent layer hands the engine: database terms the person confirmed and
+    what code found for them. See the intent package and docs, "Intent layer"."""
+    intent: str = "root_cause"
+    root_type: str = "condition"
+    traits: list[str] = field(default_factory=list)       # GWAS Catalog terms
+    conditions: list[str] = field(default_factory=list)   # ClinVar condition names
+    exposure: list[str] = field(default_factory=list)     # molecules / sensors
+    genome_text: str = ""     # the root's genome evidence, looked up by code
+    children: list[dict] = field(default_factory=list)    # verified gene children, ranked
+    context: list[str] = field(default_factory=list)      # lines shown at every node
+    words: list[str] = field(default_factory=list)        # for trait relevance at genes
+
+
 # Lever statuses
 RESEARCHED = "researched"
 NOT_RESEARCHED = "not_researched"   # PubMed turned off
@@ -117,6 +134,7 @@ class Tree:
     stopped: str = ""              # why the search ended early, if it did
     pubmed: bool = True
     models: dict = field(default_factory=dict)
+    seed: Seed | None = None
     started: str = ""
     finished: str = ""
 

@@ -43,8 +43,10 @@ def _has_table(conn: sqlite3.Connection, table: str) -> bool:
 
 def find_matches(genome_db: str | Path, reference_db: str | Path,
                  max_p: float = 5e-8, rsid: str | None = None,
-                 trait_like: str | None = None) -> list[Match]:
-    """Join genome with GWAS associations. Defaults to genome-wide significance."""
+                 trait_like: str | None = None,
+                 mapped_traits: list[str] | None = None) -> list[Match]:
+    """Join genome with GWAS associations. Defaults to genome-wide significance.
+    `mapped_traits` restricts to exact GWAS Catalog (EFO) trait terms."""
     conn = sqlite3.connect(genome_db)
     conn.execute("ATTACH DATABASE ? AS ref", (str(reference_db),))
     if not _has_table(conn, "gwas_associations"):
@@ -61,6 +63,9 @@ def find_matches(genome_db: str | Path, reference_db: str | Path,
     if trait_like:
         sql += " AND (a.trait LIKE ? OR a.mapped_trait LIKE ?)"
         params += [f"%{trait_like}%"] * 2
+    if mapped_traits is not None:
+        sql += f" AND a.mapped_trait IN ({','.join('?' * len(mapped_traits)) or "''"})"
+        params += list(mapped_traits)
     sql += " ORDER BY a.p_value"
     out = []
     for r in conn.execute(sql, params):

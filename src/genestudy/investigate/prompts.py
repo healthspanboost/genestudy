@@ -14,7 +14,11 @@ You are given:
 - the person's original question;
 - the path from that question down to this node;
 - this node: name, type, and how it relates to its parent;
-- the person's genome evidence for genes at this node, already looked up for you.
+- the person's genome evidence for genes at this node, already looked up for you;
+- sometimes context the person confirmed before the run: a measured lab value (with
+  where it falls in clinical and functional ranges) or the food or exposure they asked
+  about. A value outside the clinical range is a fact about the person; outside only
+  the functional range is a hint, not evidence.
 
 Do four things.
 

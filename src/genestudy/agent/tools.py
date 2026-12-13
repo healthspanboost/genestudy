@@ -146,16 +146,23 @@ def _first(conds: str | None, n: int = 3) -> str:
 
 INVESTIGATE_SPEC = {
     "name": "investigate",
-    "description": "Run a root-cause investigation of a specific condition (a disease, allergy "
-                   "or intolerance) in the user's genome: a multi-step search through the "
-                   "biology behind it, the user's variants and research-backed remedies. Takes "
-                   "several minutes and costs more than other tools; use it only when the user "
-                   "asks why they might have a condition or what could help, not for simple "
-                   "lookups. Returns the report.",
+    "description": "Investigate a question about the user's genome in depth: why they have "
+                   "a trait or condition, how a food or exposure affects a trait, how to "
+                   "improve something, or why a lab value is high or low. A multi-step search "
+                   "through the biology, the user's variants and research-backed remedies; "
+                   "takes minutes and costs more than other tools. Two calls: first with "
+                   "confirmed=false, which returns how the question was understood and the "
+                   "database terms found (no cost beyond a small classification); confirm "
+                   "that with the user, then call with confirmed=true and the terms they "
+                   "chose. Lookups, carrier and out-of-scope questions are answered by the "
+                   "first call directly. Use the quicker tools for simple lookups.",
     "parameters": _obj({
-        "condition": {"type": "string", "description": "e.g. 'lactose intolerance'"},
         "question": {"type": "string", "description": "The user's question, in their words"},
-    }, ["condition", "question"]),
+        "confirmed": {"type": "boolean",
+                      "description": "true only after the user confirmed the framing"},
+        "terms": {"type": "array", "items": {"type": "string"},
+                  "description": "Exact term names the user chose; [] keeps the defaults"},
+    }, ["question", "confirmed", "terms"]),
 }
 
 
@@ -163,16 +170,18 @@ INVESTIGATE_SPEC = {
 class Toolbox:
     genome_db: Path
     reference_db: Path
-    # Set by chat to allow the agent to start an investigation: (condition, question) -> text.
-    investigator: Callable[[str, str], str] | None = None
+    # Set by chat to allow the agent to start an investigation:
+    # (question, confirmed, terms) -> text.
+    investigator: Callable[..., str] | None = None
 
     def specs(self) -> list[dict[str, Any]]:
         return SPECS + ([INVESTIGATE_SPEC] if self.investigator else [])
 
-    def investigate(self, condition: str, question: str) -> str:
+    def investigate(self, question: str, confirmed: bool = False,
+                    terms: list[str] | None = None) -> str:
         if not self.investigator:
             return "Investigations are not available here."
-        return self.investigator(condition, question)
+        return self.investigator(question, confirmed, terms or [])
 
     def check(self) -> list[str]:
         """Problems that would make every tool fail; empty when ready. Run before the agent

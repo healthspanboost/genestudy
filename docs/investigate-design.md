@@ -8,7 +8,7 @@ When a question is about a specific condition (a disease, an allergy, an intoler
 to a food), find the most likely root causes *in this person's genome* and
 research-supported ways to alleviate them.
 
-## Intent layer (agreed, not yet implemented)
+## Intent layer (step A implemented)
 
 Added after the first real run, which searched the GWAS Catalog with the user's whole
 sentence and found nothing.
@@ -53,6 +53,35 @@ question -> classify (intent + slots) -> resolve slots against database vocabula
 Also agreed from the same review: direct/strong genome evidence counts as affected
 (code-enforced); warn before a run when gene regulation data isn't loaded; report
 checks flag tiers that differ from the code-final ones.
+
+**Step A (implemented)**: `src/genestudy/intent/` (`classify.py`, `resolve.py`,
+`plan.py`, `confirm.py`); intents 1, 2, 4, 7 (tree), 8, 9, 10 (direct). Intents 3, 5, 6
+run as the nearest tree for now, with a note (step B). Decisions made while building:
+
+- New model role **intake** (classification and suggestions; Sonnet in `balanced`).
+  Its cost is added to the run's total.
+- **Trait matching**: GWAS `mapped_trait` (EFO) terms containing every word of the
+  slot and of each classifier search term; short words match whole words only ("ApoB"
+  is not "APOBEC"). Exact, then phrase, then most-studied first. The best term per
+  query is preselected.
+- **Seeding**: genes where the person carries at least one risk allele for a confirmed
+  trait (or a notable ClinVar variant for a confirmed condition) become verified
+  children of the root, ranked: ClinVar, genes the exposure also touches, risk copies,
+  p-value. The best `seeds` are expanded (quick 3, standard 4, deep 6) on top of the
+  model's own children (breadth); a model child for an already-seeded gene is marked
+  already visited. The root's genome evidence is the person's variants for the
+  confirmed terms, not a free-text search.
+- **Context** (exposure matched, measured lab value with its ranges, "improve this"
+  for goals) is shown at every node.
+- **Affected rule**: a node counts as affected when the model labels an rsID strong or
+  direct, the person carries the allele (copies not 0) and code showed that rsID at the
+  node; the override is noted in the node's reasoning.
+- **Data warnings**: missing gene regulation (CollecTRI) or metabolism (Reactome
+  reactions) data is noted on the confirmation screen.
+- **CLI**: `genestudy investigate "<question>"` (the old `--question` flag is gone),
+  `--yes`. **Chat**: `investigate(question, confirmed, terms)`; the first call returns
+  the framing, the second runs.
+- Not yet: the tier-consistency report check.
 
 ## How it works
 

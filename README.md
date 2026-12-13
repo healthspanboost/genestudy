@@ -71,21 +71,34 @@ Fully local with [Ollama](https://ollama.com) (nothing leaves your machine):
 docker run --rm -it -v ~/my-genome:/data genestudy chat --provider ollama --model llama3.1 --base-url http://host.docker.internal:11434/v1
 ```
 
-### Root-cause investigation
+### Investigations
 
-For a specific condition (a disease, an allergy, an intolerance), genestudy can search
-the biology behind it step by step: which genes and molecules it depends on, whether
-you carry variants in them, and which non-medical options research supports for the
-weak points it finds.
+Ask in your own words. genestudy works out what kind of question it is, finds the
+matching terms in its databases, shows you that framing, and then searches the biology
+behind it step by step: which genes and molecules are involved, whether you carry
+variants in them, and which non-medical options research supports.
 
 ```bash
-docker run --rm -e ANTHROPIC_API_KEY -v ~/my-genome:/data genestudy investigate "lactose intolerance"
+docker run --rm -it -e ANTHROPIC_API_KEY -v ~/my-genome:/data genestudy investigate "how do I eat ghee without raising my ApoB?"
 ```
+
+Questions it handles: why you have a trait or condition, how a food or habit affects a
+trait, how to improve something (e.g. sleep), and why a lab value is high or low ("my
+homocysteine is 14 µmol/L"; judged against clinical and functional ranges in
+`src/genestudy/data/lab_ranges.tsv`). Questions about one SNP or gene, or carrier
+status, get a short answer without a long run; drug dosing, diagnoses and other
+people's genomes are out of scope.
+
+Before anything costly runs, it shows how it understood the question and the database
+terms it will use, each with how many of your variants it touches. Press Enter to start,
+type numbers to choose other terms (e.g. `1,3`), or type a correction. `--yes` skips
+this (as does running without a terminal). If your question had several parts, the main
+one runs first and the others are offered afterwards.
 
 It prints a short answer and writes a folder in `~/my-genome/reports/` with
 `report.md`, `tree.json` and `tree.html` (open it in a browser to see every step and
-its sources; works offline). In `chat`, questions like "why might I be lactose
-intolerant?" start one automatically, and it says so.
+its sources; works offline). In `chat`, the agent confirms the framing with you before
+starting one.
 
 - `--mode quick | standard | deep`: how far it searches (standard: 30 steps, ~$0.40-2.00
   at `balanced`, stops at $2). `--max-cost 5` raises the ceiling; `0` removes it.
@@ -93,7 +106,9 @@ intolerant?" start one automatically, and it says so.
 - Remedies come only from PubMed papers actually retrieved during the run. Searches go
   to NCBI and contain biology terms only, never your genotypes. `--no-pubmed` turns this
   off (and it is off with the `local` preset); remedies are then not researched.
-- Expect several minutes per investigation.
+- Expect several minutes per investigation. Run `genestudy fetch-reactome` first:
+  without its metabolism and gene regulation data, foods can't be traced and regulators
+  can't be checked (it warns you).
 
 ### Choosing models
 

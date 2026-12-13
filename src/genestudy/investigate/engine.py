@@ -19,7 +19,7 @@ from ..agent.tools import SPECS as TOOL_SPECS, Toolbox
 from ..pubmed import SPECS as PUBMED_SPECS, PubMedTools
 from . import prompts, remedies, synthesis
 from .tree import (ACTIONABLE, ERROR, EXPANDED, FIXED_IN_DNA, NO_DATA, NOT_AFFECTED, PENDING,
-                   PRUNED, VISITED, Limits, Node, Tree)
+                   PRUNED, VISITED, Limits, Node, Seed, Tree)
 
 # Database tools a node may use. Genotype lookups are done by code, not the model.
 NODE_TOOLS = ("trace_metabolism", "cofactor_uses", "gene_info", "gene_regulators",
@@ -101,11 +101,15 @@ class Investigation:
             (PUBMED_SPECS if pubmed else [])
 
     # --- the search ------------------------------------------------------------------
-    def run(self, condition: str, question: str | None = None) -> Tree:
+    def run(self, condition: str, question: str | None = None,
+            seed: Seed | None = None) -> Tree:
+        """`seed` (from the intent layer) gives the root its genome evidence, verified
+        gene children from the person's own variants, and context for every node."""
         tree = Tree(question=question or condition, condition=condition, limits=self.limits,
                     pubmed=self.pubmed is not None, models={"node": self.model_name},
-                    started=_now())
-        frontier = [tree.add(name=condition, type="condition", depth=0)]
+                    seed=seed, started=_now())
+        root_type = seed.root_type if seed else "condition"
+        frontier = [tree.add(name=condition, type=root_type, depth=0)]
         done = 0
         while frontier:
             batch = []
@@ -156,6 +160,10 @@ class Investigation:
         if node.depth == 0:
             node.status = lever
             return True
+        if node.affected != "yes" and (rsids := self.evidence_rsids(node)):
+            node.reasoning = (f"{node.reasoning} [Code: counted as affected; the model labelled "
+                              f"{', '.join(rsids)} strong or direct evidence.]").strip()
+            node.affected = "yes"
         if node.affected == "yes":
             if node.fixed_in_dna and not node.levers:
                 node.status = FIXED_IN_DNA
@@ -173,9 +181,28 @@ class Investigation:
         node.status = lever
         return True
 
+    @staticmethod
+    def evidence_rsids(node: Node) -> list[str]:
+        """rsIDs the model labelled strong or direct, where the person carries the allele
+        (copies not 0) and code really showed the rsID to the model (one not in the
+        node's genome text is ignored: the model may not invent evidence)."""
+        return [e["rsid"] for e in node.genome_evidence
+                if e.get("label") in ("strong", "direct") and e.get("rsid")
+                and str(e.get("copies", "")).strip() not in ("0", "0 copies")
+                and re.search(rf"\b{re.escape(e['rsid'])}\b", node.genome_text)]
+
     def _add_children(self, tree: Tree, parent: Node) -> list[Node]:
         queued: list[Node] = []
         proposed = sorted(parent.proposed, key=lambda c: (c.get("rank") or 99))
+        if parent.depth == 0 and tree.seed and tree.seed.children:
+            queued += self._add_seeded(tree, parent)
+            seeded = {g for n in queued for g in n.genes}
+            for c in proposed:  # the model's child for a gene already seeded is the same node
+                genes = {g.strip().upper() for g in c.get("genes") or []}
+                if genes and genes <= seeded:
+                    same = next(n for n in queued if genes & set(n.genes))
+                    c["_same_as"] = same.id
+        seeded_count = len(queued)
         for c in proposed:
             name = (c.get("name") or "").strip()
             if not name:
@@ -188,15 +215,37 @@ class Investigation:
                       parent=parent.id, relation=c.get("relation") or "", genes=genes,
                       source=c.get("source") or "", verified=verified, rank=c.get("rank"),
                       rank_reason=c.get("reason") or "")
-            if same := tree.find(name):
+            if c.get("_same_as"):
+                tree.add(**kw, status=VISITED, same_as=c.pop("_same_as"))
+            elif same := tree.find(name):
                 tree.add(**kw, status=VISITED, same_as=same.id)
             elif not verified:
                 tree.add(**kw, status=PRUNED, prune_reason="unverified lead")
             elif parent.depth + 1 > self.limits.depth:
                 tree.add(**kw, status=PRUNED, prune_reason=f"depth limit ({self.limits.depth})")
-            elif len(queued) >= self.limits.breadth:
+            elif len(queued) - seeded_count >= self.limits.breadth:
                 tree.add(**kw, status=PRUNED,
                          prune_reason=f"breadth limit ({self.limits.breadth}; rank {c.get('rank')})")
+            else:
+                queued.append(tree.add(**kw))
+        return queued
+
+    def _add_seeded(self, tree: Tree, root: Node) -> list[Node]:
+        """Gene children found by code in the person's variants for the confirmed terms.
+        Verified by construction; the best `limits.seeds` are expanded, the rest pruned."""
+        queued = []
+        for i, c in enumerate(tree.seed.children, 1):
+            kw = dict(name=c["name"], type=c.get("type", "gene"), depth=1, parent=root.id,
+                      relation=c.get("relation", ""), genes=c.get("genes", []),
+                      source=c.get("source", ""), verified=True, rank=i,
+                      rank_reason=c.get("reason", ""))
+            if same := tree.find(c["name"]):
+                tree.add(**kw, status=VISITED, same_as=same.id)
+            elif 1 > self.limits.depth:
+                tree.add(**kw, status=PRUNED, prune_reason=f"depth limit ({self.limits.depth})")
+            elif len(queued) >= self.limits.seeds:
+                tree.add(**kw, status=PRUNED,
+                         prune_reason=f"seed limit ({self.limits.seeds}; rank {i})")
             else:
                 queued.append(tree.add(**kw))
         return queued
@@ -205,12 +254,15 @@ class Investigation:
     def genome_evidence(self, tree: Tree, node: Node) -> str:
         """The person's genotypes for this node, looked up by code."""
         if node.depth == 0:
+            if tree.seed and (tree.seed.traits or tree.seed.conditions):
+                return self.toolbox._caveat(tree.seed.genome_text)
             return self.toolbox.search_trait(node.name)
         if not node.genes:
             return "Not a gene: no genotype applies directly (its genes appear as children)."
         if "gwas_associations" not in self.toolbox._tables():
             return self.toolbox._caveat("No GWAS data loaded.")
-        words = {w for w in re.findall(r"[a-z]{5,}", f"{tree.question} {node.name}".lower())}
+        extra = " ".join(tree.seed.words) if tree.seed else ""
+        words = {w for w in re.findall(r"[a-z]{5,}", f"{tree.question} {node.name} {extra}".lower())}
         found = enzymes.gene_genotypes(self.toolbox.genome_db, self.toolbox.reference_db,
                                        node.genes, lambda t: any(w in t.lower() for w in words))
         node.genes_with_data = [g for g, f in found.items() if f.snps or f.clinvar]
@@ -222,9 +274,13 @@ class Investigation:
         path = " -> ".join(n.name for n in tree.path(node))
         rel = f", {node.relation} {tree.nodes[node.parent].name}" if node.parent else ""
         genes = f"; genes: {', '.join(node.genes)}" if node.genes else ""
-        return prompts.NODE_USER.format(question=tree.question, path=path, name=node.name,
-                                        type=node.type + genes, relation=rel,
-                                        evidence=node.genome_text or "none on this chip")
+        msg = prompts.NODE_USER.format(question=tree.question, path=path, name=node.name,
+                                       type=node.type + genes, relation=rel,
+                                       evidence=node.genome_text or "none on this chip")
+        if tree.seed and tree.seed.context:
+            msg += "\nContext from the person (confirmed before the run):\n" + "\n".join(
+                f"- {line}" for line in tree.seed.context)
+        return msg
 
     def _run_tool(self, call: ToolCall) -> tuple[str, bool]:
         if self.pubmed and call.name in {s["name"] for s in PUBMED_SPECS}:

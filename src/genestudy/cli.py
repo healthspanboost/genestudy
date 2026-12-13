@@ -77,14 +77,18 @@ def _main(argv: list[str] | None = None) -> None:
 
     for name, help_ in (("ask", "Ask one question about your genome"),
                         ("chat", "Interactive conversation about your genome"),
-                        ("investigate", "Root-cause investigation of a condition, with "
+                        ("investigate", "Investigate a question about your genome (root "
+                                        "causes, traits and exposures, lab results), with "
                                         "research-backed remedies")):
         a = sub.add_parser(name, help=help_)
         if name == "ask":
             a.add_argument("question")
         if name == "investigate":
-            a.add_argument("condition", help="e.g. 'lactose intolerance'")
-            a.add_argument("--question", help="Your question in your own words (optional)")
+            a.add_argument("question", help="In your own words, e.g. 'why am I lactose "
+                                            "intolerant?' or 'my homocysteine is 14, why?'")
+            a.add_argument("--yes", "-y", action="store_true",
+                           help="Start without the confirmation screen (also when not "
+                                "run from a terminal)")
         if name in ("chat", "investigate"):
             a.add_argument("--mode", choices=("quick", "standard", "deep"), default="standard",
                            help="Investigation size: quick, standard (default) or deep")
@@ -246,26 +250,62 @@ def _run(args: argparse.Namespace) -> None:
             reports = Path(args.reports) if args.reports else Path(args.db).parent / "reports"
             cache = Path(args.ref).parent / ".cache"
 
-            def investigate(condition, question=None):
-                print(s.summary(), file=sys.stderr, flush=True)
-                tree, paths = inv.investigate(toolbox, s, condition, question, reports, cache)
-                return tree, paths
+            from .intent.confirm import confirm, render
+            from .intent.plan import answer_directly
+
+            def err(text):
+                print(text, file=sys.stderr, flush=True)
+
+            def run(plan, usage, summary=True):
+                if plan.direct:
+                    return None, answer_directly(plan, toolbox)
+                if summary:
+                    err(s.summary())
+                return inv.run_plan(toolbox, s, plan, reports, cache, usage)
 
             if args.cmd == "investigate":
-                tree, paths = investigate(args.condition, args.question)
-                print(inv.result_text(tree, paths))
+                from .intent.classify import Intake
+                interactive = sys.stdin.isatty() and not args.yes
+                im = inv.IntakeModel(s)
+                plan = im.plan(toolbox, args.question)
+                while interactive:
+                    if not plan.direct:
+                        err(s.summary())
+                    action, text = confirm(plan, out=err)
+                    if action == "quit":
+                        return
+                    if action == "start":
+                        break
+                    plan = im.plan(toolbox, f"{args.question}\n(Correction: {text})")
+                else:
+                    err(render(plan))
+                intake = plan.intake
+                others = [k for k in range(len(intake.intents)) if k != intake.main]
+                while plan is not None:
+                    tree, result = run(plan, im.usage, summary=not interactive)
+                    print(inv.result_text(tree, result) if tree else result)
+                    im.usage, plan = models.Usage(), None
+                    while others and plan is None:  # mixed questions: main intent first
+                        o = intake.intents[others.pop(0)]
+                        line = f"You also asked: {o.label} ({o.summary or o.subject()})"
+                        if not interactive:
+                            err(f"{line}. Ask it on its own to run it.")
+                            continue
+                        if input(f"\n{line}. Run it now? [y/N] ").strip().lower() in ("y", "yes"):
+                            k = intake.intents.index(o)
+                            p = im.plan(toolbox, intake.question,
+                                        Intake(intake.question, intake.intents, k))
+                            if not p.direct:
+                                err(s.summary())
+                            if confirm(p, out=err)[0] == "start":
+                                plan = p
                 return
 
-            def from_chat(condition, question):
-                tree, paths = investigate(condition, question)
-                print(inv.result_text(tree, paths), file=sys.stderr, flush=True)
-                return (tree.report or "No report was written.") + \
-                    f"\n\nFiles: {paths['report']} and {paths['html']}"
-            toolbox.investigator = from_chat
+            toolbox.investigator = inv.ChatInvestigator(toolbox, s, reports, cache)
         print(models.describe(preset, roles, used=("chat",)), file=sys.stderr)
         if args.cmd == "chat":
-            print("Condition questions may start a root-cause investigation "
-                  f"({args.mode} mode); its models and cost are shown when it starts.",
+            print("Questions about causes, traits, exposures or lab results may start an "
+                  f"investigation ({args.mode} mode); it is confirmed with you first.",
                   file=sys.stderr)
         agent = Agent(build(roles["chat"], log), toolbox, on_tool=show)
 
