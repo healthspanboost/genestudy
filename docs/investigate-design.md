@@ -29,6 +29,8 @@ question -> classify (intent + slots) -> resolve slots against database vocabula
 - **Confirmation**: before any run, show the framing and resolved terms; Enter starts,
   typing corrects; `--yes` skips. In chat, the agent confirms conversationally.
   (Replaces "runs without asking for confirmation".)
+- **Mixed questions**: the classifier returns every intent it finds; the main one runs,
+  the others are listed on the confirmation screen and offered after the run.
 
 | Intent | Example | Deterministic plan (code) | Then |
 |---|---|---|---|
