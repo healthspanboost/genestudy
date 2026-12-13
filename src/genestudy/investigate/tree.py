@@ -52,6 +52,8 @@ class Node:
     verified: bool = True
     rank: int | None = None        # among its siblings, 1 = most promising
     rank_reason: str = ""
+    seeded: bool = False           # added by code from the person's own variants
+    priority: float | None = None  # best-first order when queued; lower went first
     status: str = PENDING
     prune_reason: str = ""
     same_as: str | None = None     # for already-visited nodes

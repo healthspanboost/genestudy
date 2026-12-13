@@ -109,11 +109,15 @@ class Investigation:
                     pubmed=self.pubmed is not None, models={"node": self.model_name},
                     seed=seed, started=_now())
         root_type = seed.root_type if seed else "condition"
-        frontier = [tree.add(name=condition, type=root_type, depth=0)]
+        queue = [tree.add(name=condition, type=root_type, depth=0)]
         done = 0
-        while frontier:
+        while queue:
+            # Best-first: the most promising nodes anywhere in the tree go next, a batch
+            # (one per worker) at a time, so strong chains go deep before weak branches.
+            queue.sort(key=lambda n: (self.priority(tree, n), int(n.id[1:])))
+            take, queue = queue[:max(1, self.limits.workers)], queue[max(1, self.limits.workers):]
             batch = []
-            for node in frontier:
+            for node in take:
                 if done + len(batch) >= self.limits.nodes:
                     self._prune(tree, node, f"node limit ({self.limits.nodes})")
                 elif self._over_budget():
@@ -121,14 +125,17 @@ class Investigation:
                 else:
                     batch.append(node)
             if not batch:
+                for node in queue:  # a limit was reached: the rest stay unexamined
+                    self._prune(tree, node, f"node limit ({self.limits.nodes})"
+                                if done >= self.limits.nodes else
+                                f"cost ceiling (${self.limits.max_cost:.2f})")
                 break
             with ThreadPoolExecutor(max(1, self.limits.workers)) as pool:
                 list(pool.map(lambda n: self._investigate(tree, n), batch))
             done += len(batch)
-            frontier = []
-            for node in batch:  # in queue order, so results don't depend on thread timing
+            for node in batch:  # in priority order, so results don't depend on thread timing
                 if self._decide(tree, node):
-                    frontier += self._add_children(tree, node)
+                    queue += self._add_children(tree, node)
                 self.on_event("decided", node, tree)
         if tree.count(PRUNED) and not tree.stopped:
             reasons = {n.prune_reason.split(" (")[0] for n in tree.nodes.values()
@@ -145,6 +152,31 @@ class Investigation:
                       **{r: _usage_dict(u) for r, u in self.role_usage.items()}}
         tree.finished = _now()
         return tree
+
+    # How promising a waiting node is; lower goes first. Weights: genome evidence
+    # dominates, a seeded gene gets a bonus, then sibling rank, and each level of depth
+    # costs a little, so one chain can't take the whole budget.
+    EVIDENCE_WEIGHT, SEED_BONUS, RANK_WEIGHT, DEPTH_WEIGHT = 3.0, 2.0, 1.0, 2.0
+
+    @staticmethod
+    def strength(node: Node) -> int:
+        """0 strong, 1 direct, 2 weak, 3 none: from the model's labels once examined,
+        from the seed's source before that."""
+        if node.genome_evidence:
+            return remedies._node_strength(node)
+        if node.seeded:
+            return 0 if node.source.startswith("ClinVar") else 1
+        return 3
+
+    def priority(self, tree: Tree, node: Node) -> float:
+        """The best genome evidence anywhere on the node's path (molecules and processes
+        carry no genotype, so they don't weaken a chain), then the bonuses above."""
+        evidence = min(self.strength(n) for n in tree.path(node)[1:]) if node.depth else 0
+        node.priority = (self.EVIDENCE_WEIGHT * evidence
+                         + self.RANK_WEIGHT * ((node.rank or 9) - 1)
+                         + self.DEPTH_WEIGHT * node.depth
+                         - (self.SEED_BONUS if node.seeded else 0))
+        return node.priority
 
     def _over_budget(self) -> bool:
         return self.limits.max_cost is not None and self.usage.cost >= self.limits.max_cost
@@ -236,6 +268,7 @@ class Investigation:
         queued = []
         for i, c in enumerate(tree.seed.children, 1):
             kw = dict(name=c["name"], type=c.get("type", "gene"), depth=1, parent=root.id,
+                      seeded=True,
                       relation=c.get("relation", ""), genes=c.get("genes", []),
                       source=c.get("source", ""), verified=True, rank=i,
                       rank_reason=c.get("reason", ""))

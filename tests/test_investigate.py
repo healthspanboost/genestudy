@@ -159,3 +159,20 @@ def test_helpers():
     assert parse_json('```json\n{"a": 1}\n```') == {"a": 1}
     assert key("Vitamin B-12 ") == key("vitamin b12")
     assert Limits.mode("deep").nodes == 60 and Limits.mode("quick", nodes=5).nodes == 5
+
+
+def test_best_first_goes_deep_on_the_strongest_chain(tmp_path):
+    from test_agent import _toolbox
+    strong = answer([child("A1", genes=["APOE"])])
+    strong["genome_evidence"] = [{"rsid": "rs7412", "genotype": "CT", "copies": "1",
+                                  "label": "direct", "reason": "r"}]
+    scripts = {"c": [answer([child("A", 1, genes=["APOE"]), child("B", 2, genes=["HFE"])])],
+               "A": [strong]}
+    seen = {}
+    inv = Investigation(_toolbox(tmp_path), lambda: FakeModel(scripts, seen),
+                        Limits(nodes=3, workers=1, max_cost=None))
+    tree = inv.run("c")
+    by = {n.name: n for n in tree.nodes.values()}
+    assert list(seen) == ["c", "A", "A1"]  # breadth-first would have taken B before A1
+    assert by["B"].status == "pruned" and by["B"].prune_reason == "node limit (3)"
+    assert by["A1"].priority < by["B"].priority

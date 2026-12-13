@@ -257,8 +257,15 @@ tier 2. Never force a remedy story the evidence doesn't support.
 `src/genestudy/investigate/`: `tree.py` (node records, statuses, limits), `engine.py`
 (the search), `prompts.py` (node prompt and output schema). Decisions made while building:
 
-- **Breadth-first**, one level at a time; node calls within a level run in parallel
-  (4 workers), and results are applied in queue order so runs are repeatable.
+- **Best-first** (replaced breadth-first after the first real runs, where the node
+  budget was spent on shallow siblings): one queue of waiting nodes, ordered by a
+  score, lowest first: 3 x the best genome evidence on the node's path (0 strong,
+  1 direct, 2 weak, 3 none; molecules and processes carry no genotype, so they don't
+  weaken a chain) + sibling rank - 1 + 2 x depth, minus 2 for genes seeded from the
+  person's variants. The top 4 (one per worker) run in parallel; results are applied
+  in priority order, ties broken by node id, so runs are repeatable. Breadth stays a
+  per-node cap; the node limit decides where the search stops. Each node records its
+  `priority` in tree.json.
 - **"No data" rule**: a gene with nothing on the chip is a dead end; a molecule or
   process has no genotype of its own, so its requirements are still explored.
 - **Affected + levers** → actionable, and children are still explored (a lever may fail
