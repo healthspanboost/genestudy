@@ -8,6 +8,45 @@ When a question is about a specific condition (a disease, an allergy, an intoler
 to a food), find the most likely root causes *in this person's genome* and
 research-supported ways to alleviate them.
 
+## Intent layer (agreed, not yet implemented)
+
+Added after the first real run, which searched the GWAS Catalog with the user's whole
+sentence and found nothing.
+
+```
+question -> classify (intent + slots) -> resolve slots against database vocabularies
+         -> per-intent deterministic plan -> confirmation -> model steps
+```
+
+- **Classify** (one small model call): intent plus slots: `trait`, `exposure`, `goal`,
+  `nutrient`, `remedy`, `lab` (analyte, value, unit), `gene_or_rsid`, `condition`.
+  Intents never go straight to PubMed; PubMed is used only inside the later steps.
+- **Resolve** (code): each slot is matched to real vocabulary (GWAS traits, ClinVar
+  conditions, ChEBI molecules, HGNC symbols, the nutrient table). If nothing matches,
+  the model suggests related concepts; code keeps only those that exist, shown with
+  the user's variant count; the user picks **one or more**, or types another term.
+  Later steps only ever see real database terms.
+- **Confirmation**: before any run, show the framing and resolved terms; Enter starts,
+  typing corrects; `--yes` skips. In chat, the agent confirms conversationally.
+  (Replaces "runs without asking for confirmation".)
+
+| Intent | Example | Deterministic plan (code) | Then |
+|---|---|---|---|
+| 1 Root cause | Why am I lactose intolerant? | trait -> GWAS + ClinVar -> user's variants -> genes ranked | Tree seeded with those genes as verified children |
+| 2 Trait + exposure | Eat ghee without raising ApoB? | as 1, plus exposure -> trace_metabolism + nutrient sensors; genes in both rank first | Tree |
+| 3 Risk check | Am I at risk of type 2 diabetes? | trait -> GWAS + ClinVar -> variant summary | Report only |
+| 4 Goal | Improve my sleep? | goal -> traits (e.g. sleep duration, chronotype), then as 1 | Tree, lever-focused |
+| 5 Nutrient fit | Do I need more folate? Keto for me? | trace + cofactor_uses + genotypes + upper limit | Report; remedies if levers |
+| 6 Single remedy | Is high-dose vitamin A safe for me? | trace remedy + genotypes at processing genes + upper limit | Remedies step only |
+| 7 Lab result | My homocysteine is high; why? | as 1; measured value marks the root affected | Tree |
+| 8 Lookup | What does rs4988235 mean? | lookup_snp / gene_info | Short answer |
+| 9 Carrier | Am I a carrier for cystic fibrosis? | ClinVar by condition | Template + counsellor note |
+| 10 Out of scope | Drug response, diagnosis, others' genomes, urgent symptoms | none | Polite fixed message |
+
+Also agreed from the same review: direct/strong genome evidence counts as affected
+(code-enforced); warn before a run when gene regulation data isn't loaded; report
+checks flag tiers that differ from the code-final ones.
+
 ## How it works
 
 A recursive tree search. **Code manages the recursion**: it keeps the tree, enforces
