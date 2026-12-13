@@ -131,7 +131,7 @@ STEP_TOKENS = {"node": ((12_000, 1_500), (40_000, 4_000)),
 
 
 def estimate_investigation(roles: dict[str, ModelSpec], nodes: int, levers: int,
-                           ceiling: float | None = None) -> str:
+                           ceiling: float | None = None, synthesis: bool = True) -> str:
     """Cost range for one investigation. Low: a third of the node limit and half the
     levers at low token use; high: every limit reached at high token use."""
     roles = {r: roles[r] for r in STEP_TOKENS}
@@ -139,8 +139,9 @@ def estimate_investigation(roles: dict[str, ModelSpec], nodes: int, levers: int,
         return "free (runs on your machine)"
     if any(not s.local and s.model not in PRICES for s in roles.values()):
         return "unknown (a model has no known price)"
-    counts = {"node": (max(1, nodes // 3), nodes), "intervention": (max(0, levers // 2), levers),
-              "synthesis": (1, 1)}
+    counts = {"node": (max(1, nodes // 3) if nodes else 0, nodes),
+              "intervention": (max(1 if levers == 1 else 0, levers // 2), levers),
+              "synthesis": (1, 1) if synthesis else (0, 0)}
     lo = hi = 0.0
     for role, s in roles.items():
         if s.local:

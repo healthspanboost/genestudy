@@ -16,10 +16,14 @@ def render(plan: Plan) -> str:
     i = plan.intent
     lines = [f"Question: {plan.intake.question}",
              f"Understood as: {i.label}" + (f"  ({i.summary})" if i.summary else "")]
-    if not plan.direct:
+    if plan.check:
+        lines.append(f"Checking: {plan.subject} (your variants at the genes that process it, "
+                     "then research on it)")
+    elif not plan.direct:
         lines.append(f"Investigating: {plan.root}")
     n = 0
-    for title, terms in (("Traits (GWAS Catalog)", plan.traits),
+    for title, terms in (("Level traits (GWAS Catalog)" if plan.check else
+                          "Traits (GWAS Catalog)", plan.traits),
                          ("Conditions (ClinVar)", plan.conditions),
                          ("Exposure (metabolism and nutrient sensors)", plan.exposure)):
         if not terms:

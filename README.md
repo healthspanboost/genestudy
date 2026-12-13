@@ -85,9 +85,11 @@ docker run --rm -it -e ANTHROPIC_API_KEY -v ~/my-genome:/data genestudy investig
 Questions it handles: why you have a trait or condition, how a food or habit affects a
 trait, how to improve something (e.g. sleep), and why a lab value is high or low ("my
 homocysteine is 14 µmol/L"; judged against clinical and functional ranges in
-`src/genestudy/data/lab_ranges.tsv`). Questions about one SNP or gene, or carrier
-status, get a short answer without a long run; drug dosing, diagnoses and other
-people's genomes are out of scope.
+`src/genestudy/data/lab_ranges.tsv`). "Do I need more folate?" or "is high-dose
+vitamin A safe for me?" get a shorter check: your variants at the genes that process
+it, its safe upper limit, and research on that one remedy. Risk questions, single
+SNPs or genes, and carrier status get a quick answer from the databases alone; drug
+dosing, diagnoses and other people's genomes are out of scope.
 
 Before anything costly runs, it shows how it understood the question and the database
 terms it will use, each with how many of your variants it touches. Press Enter to start,

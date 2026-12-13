@@ -15,11 +15,11 @@ from . import resolve
 from .classify import Intake, Intent
 from .resolve import LabReading, Suggester, Term
 
-# Intents that end in a tree, and the step-B ones that run as the nearest tree for now.
+# How each intent ends: a tree, a remedy check (code facts + one researched remedy),
+# or a direct answer from code (no model after classification).
 TREE = ("root_cause", "trait_exposure", "goal", "lab_result")
-NEAREST = {"risk_check": "root_cause", "nutrient_fit": "trait_exposure",
-           "single_remedy": "trait_exposure"}
-DIRECT = ("lookup", "carrier", "out_of_scope")
+CHECK = ("nutrient_fit", "single_remedy")
+DIRECT = ("lookup", "carrier", "out_of_scope", "risk_check")
 _RSID = re.compile(r"^rs\d+$", re.I)
 
 OUT_OF_SCOPE = (
@@ -56,9 +56,21 @@ class Plan:
         return self.run_as in DIRECT
 
     @property
+    def check(self) -> bool:
+        return self.run_as in CHECK
+
+    @property
+    def subject(self) -> str:
+        """The nutrient or remedy of a remedy check."""
+        i = self.intent
+        return i.remedy or i.nutrient or i.exposure or i.subject()
+
+    @property
     def root(self) -> str:
         """The root node's name."""
         i = self.intent
+        if self.check:
+            return self.subject
         if self.run_as == "lab_result" and self.lab:
             return f"{self.lab.test.test}" + (f" ({i.lab_direction})" if i.lab_direction else "")
         if self.run_as == "trait_exposure" and (i.exposure or i.nutrient or i.remedy):
@@ -81,15 +93,24 @@ class Plan:
 
 def build_plan(intake: Intake, toolbox: Toolbox, suggester: Suggester | None = None) -> Plan:
     i = intake.primary
-    run_as = NEAREST.get(i.intent, i.intent)
+    run_as = i.intent
     plan = Plan(intake, i, run_as)
     if run_as in ("out_of_scope", "lookup"):
         return plan
     g, r = toolbox.genome_db, toolbox.reference_db
-    if i.intent in NEAREST:
-        plan.notes.append(f"Questions like this ({i.label.lower()}) will get their own "
-                          f"handling; for now this runs a {run_as.replace('_', ' ')} "
-                          "investigation.")
+    if plan.check:
+        # Level traits ("folate measurement") from the classifier's search terms only:
+        # the remedy's own name ("high-dose vitamin A") is rarely a trait.
+        plan.traits = resolve.resolve_traits(g, r, i.search_terms, suggester) \
+            if i.search_terms else []
+        plan.exposure = resolve.resolve_exposure(r, plan.subject, suggester)
+        if not resolve.has_reactions(r):
+            plan.notes.append("Metabolism data (Reactome reactions) isn't loaded, so the "
+                              "genes that process it can't be found: run genestudy "
+                              "fetch-reactome.")
+        elif not any(t.kind == "molecule" for t in plan.exposure):
+            plan.notes.append(f"No molecule matches {plan.subject!r} in Reactome.")
+        return plan
     queries = [x for x in (i.trait, i.condition, i.lab_test, *i.search_terms) if x]
     if run_as == "carrier":
         plan.conditions = resolve.resolve_conditions(g, r, [i.condition or i.trait, *i.search_terms])
@@ -104,7 +125,8 @@ def build_plan(intake: Intake, toolbox: Toolbox, suggester: Suggester | None = N
                 plan.notes.append(f"No lab test matches {i.lab_test!r}"
                                   + (f" (similar: {', '.join(near)})" if near else "") + ".")
     plan.traits = resolve.resolve_traits(g, r, queries or [i.subject()], suggester)
-    plan.conditions = resolve.resolve_conditions(g, r, [i.trait or i.condition or i.subject()])
+    plan.conditions = resolve.resolve_conditions(
+        g, r, [x for x in (i.condition, i.trait) if x] or [i.subject()])
     if not plan.traits:
         plan.notes.append(f"No GWAS trait matches {', '.join(queries or [i.subject()])}; "
                           "the run will rely on biology only.")
@@ -256,6 +278,8 @@ def answer_directly(plan: Plan, toolbox: Toolbox) -> str:
         if _RSID.match(what):
             return toolbox.lookup_snp(what.lower())
         return toolbox.gene_info(what.upper())
+    if plan.run_as == "risk_check":
+        return risk_summary(plan, toolbox)
     # carrier
     conditions = [t.name for t in plan.conditions if t.picked]
     found = _clinvar_for(toolbox, conditions)
@@ -270,4 +294,63 @@ def answer_directly(plan: Plan, toolbox: Toolbox) -> str:
         lines.append(f"- {v.rsid} in {v.gene or '?'}: {v.genotype}, {zyg}; {v.significance}, "
                      f"{v.stars} review stars")
     lines.append(CARRIER_NOTE)
+    return toolbox._caveat("\n".join(lines))
+
+
+RISK_NOTE = (
+    "How to read this: each GWAS variant shifts risk by a small amount on average, in the "
+    "populations studied (mostly European ancestry). Counting risk alleles is not a "
+    "validated risk score, your chip covers only some of the known variants, and "
+    "lifestyle and family history usually matter more. A ClinVar pathogenic finding is "
+    "different: it can matter a lot, but consumer chips often mis-call rare variants, so "
+    "confirm it with a clinical test before acting on it.")
+
+
+def _effect(h: dict) -> str:
+    if h.get("or_beta") is None:
+        return ""
+    ci = (h.get("ci") or "").lower()
+    beta = any(w in ci for w in ("unit", "increase", "decrease", "sd"))
+    return f", {'beta' if beta else 'odds ratio'} {h['or_beta']:g}" + (f" {h['ci']}" if h.get("ci") else "")
+
+
+def risk_summary(plan: Plan, toolbox: Toolbox) -> str:
+    """Intent 3: the person's variants for the confirmed traits and conditions, counted
+    and listed by code. No model writes this."""
+    traits = [t for t in plan.traits if t.picked]
+    conditions = [t.name for t in plan.conditions if t.picked]
+    conn = resolve._connect(toolbox.genome_db, toolbox.reference_db)
+    lines = [f"Risk check: {plan.intent.subject()}"]
+    if not traits and not conditions:
+        lines.append("No matching GWAS trait or ClinVar condition was found, so nothing "
+                     "could be checked.")
+    for t in traits:
+        hits = {h["rsid"]: h for h in reversed(resolve.trait_hits(conn, [t.name]))}  # best p kept
+        hits = sorted(hits.values(), key=lambda h: h["p"] if h["p"] is not None else 1)
+        known = [h for h in hits if h["copies"] is not None and not h["note"]]
+        carried = sum(h["copies"] for h in known)
+        lines += ["", f"{t.name} (GWAS Catalog): {len(hits)} of its {t.studies} significant "
+                  f"SNPs are on your chip."]
+        if known:
+            lines.append(f"Where the risk allele can be read reliably ({len(known)} "
+                         f"SNP{'s' if len(known) != 1 else ''}), you "
+                         f"carry {carried} of {2 * len(known)} possible risk copies "
+                         f"({carried / (2 * len(known)):.0%}).")
+        for h in hits[:8]:
+            copies = "?" if h["copies"] is None else h["copies"]
+            lines.append(f"- {h['rsid']} {h['genotype']} in {h['gene'] or '?'}: {copies} of 2 "
+                         f"risk copies ({h['risk_allele'] or '?'}){_effect(h)}, "
+                         f"p={_p(h['p'])}, PMID {h['pmid']}"
+                         + (f" [{h['note']}]" if h["note"] else ""))
+        if len(hits) > 8:
+            lines.append(f"- ... {len(hits) - 8} more")
+    if conditions:
+        found = _clinvar_for(toolbox, conditions)
+        lines += ["", f"ClinVar ({'; '.join(conditions)}): "
+                  + ("no pathogenic or likely pathogenic variant on your chip." if not found
+                     else f"{len(found)} notable variant(s) you carry:")]
+        for v in found:
+            lines.append(f"- {v.rsid} in {v.gene or '?'}: {v.genotype}, {v.copies} copies; "
+                         f"{v.significance}, {v.stars} review stars")
+    lines += ["", RISK_NOTE]
     return toolbox._caveat("\n".join(lines))

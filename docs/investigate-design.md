@@ -8,7 +8,7 @@ When a question is about a specific condition (a disease, an allergy, an intoler
 to a food), find the most likely root causes *in this person's genome* and
 research-supported ways to alleviate them.
 
-## Intent layer (step A implemented)
+## Intent layer (implemented)
 
 Added after the first real run, which searched the GWAS Catalog with the user's whole
 sentence and found nothing.
@@ -54,9 +54,9 @@ Also agreed from the same review: direct/strong genome evidence counts as affect
 (code-enforced); warn before a run when gene regulation data isn't loaded; report
 checks flag tiers that differ from the code-final ones.
 
-**Step A (implemented)**: `src/genestudy/intent/` (`classify.py`, `resolve.py`,
-`plan.py`, `confirm.py`); intents 1, 2, 4, 7 (tree), 8, 9, 10 (direct). Intents 3, 5, 6
-run as the nearest tree for now, with a note (step B). Decisions made while building:
+**Implemented**: `src/genestudy/intent/` (`classify.py`, `resolve.py`, `plan.py`,
+`confirm.py`, `check.py`). Intents 1, 2, 4, 7 end in a tree; 5, 6 in a remedy check;
+3, 8, 9, 10 in a direct answer from code. Decisions made while building:
 
 - New model role **intake** (classification and suggestions; Sonnet in `balanced`).
   Its cost is added to the run's total.
@@ -81,7 +81,19 @@ run as the nearest tree for now, with a note (step B). Decisions made while buil
 - **CLI**: `genestudy investigate "<question>"` (the old `--question` flag is gone),
   `--yes`. **Chat**: `investigate(question, confirmed, terms)`; the first call returns
   the framing, the second runs.
-- Not yet: the tier-consistency report check.
+- **Risk check (3)**: code only, no model after classification: per confirmed trait,
+  how many of its significant SNPs are on the chip, risk copies carried where the
+  allele reads reliably, the top variants with effect sizes, ClinVar for confirmed
+  conditions, and a fixed note that allele counts are not a validated risk score.
+- **Remedy check (5, 6)**: code gathers the nutrient's metabolism genes (Reactome) and
+  sensors, cofactor uses, the upper limit, and the person's variants for its level
+  traits and at those genes (only associations whose trait mentions it count). The
+  intervention step then researches that one remedy with the usual rules. A nutrient
+  is researched only when a variant gives a reason; a named remedy always is. Code
+  writes the report (no synthesis model), and it is saved as a one-node tree.
+- **Tier check**: the synthesis report is checked for remedies shown under a tier
+  other than their checked one (from a label on the remedy's line, else the latest
+  tier heading); mismatches go to the report's issues.
 
 ## How it works
 

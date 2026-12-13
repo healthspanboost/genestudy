@@ -114,10 +114,71 @@ def test_gene_children_order():
     assert order == ["AAA", "BBB"]  # also touched by the exposure
 
 
-def test_step_b_intents_run_as_nearest_tree(tmp_path):
+def test_risk_check_is_a_code_summary(tmp_path):
     tb = _toolbox(tmp_path)
-    plan = _plan(tb, intake("nutrient_fit", nutrient="iron", trait="iron"))
-    assert plan.run_as == "trait_exposure" and any("own handling" in n for n in plan.notes)
+    plan = _plan(tb, intake("risk_check", trait="coronary artery disorder",
+                            condition="hemochromatosis"))
+    assert plan.direct and [t.name for t in plan.traits if t.picked] == ["coronary artery disorder"]
+    out = pl.answer_directly(plan, tb)
+    assert "1 of its 1 significant SNPs are on your chip" in out
+    assert "you carry 1 of 2 possible risk copies (50%)" in out
+    assert "rs7412 CT in APOE: 1 of 2 risk copies (T)" in out
+    assert "rs1800562 in HFE" in out and "not a validated risk score" in out
+
+
+def _check(tmp_path, out, steps, pubmed=True):
+    from genestudy.intent import check
+    from genestudy.pubmed import PubMedTools
+    from test_pubmed import FakePubMed
+    from test_remedies import Scripted
+    tb = _toolbox(tmp_path)
+    plan = _plan(tb, out)
+    record = []
+    inv = Investigation(tb, None, Limits(max_cost=None),
+                        pubmed=PubMedTools(FakePubMed(tmp_path / "pm.db")) if pubmed else None,
+                        make_intervention=lambda: Scripted(steps, record),
+                        model_names={"intervention": "m"})
+    return plan, check.run(inv, plan, tb), record
+
+
+def test_nutrient_fit_without_a_reason_is_not_researched(tmp_path):
+    plan, tree, record = _check(tmp_path, intake("nutrient_fit", nutrient="iron"), [])
+    assert plan.check and plan.root == "iron" and not record and tree.levers == []
+    assert "not researched, because nothing in your genome" in tree.report
+    for section in ("## Bottom line", "## Your genome", "## What may help",
+                    "## Safe upper limit", "## Note"):
+        assert section in tree.report
+    assert "45 mg" in tree.report.split("## Safe upper limit")[1]  # from the IOM table
+
+
+def test_single_remedy_is_researched_and_ruled(tmp_path):
+    from test_remedies import remedy
+    steps = [[("pubmed_search", {"query": "vitamin C iron absorption"})],
+             {"remedies": [remedy(remedy="vitamin C with meals"),
+                           remedy(remedy="megadose", studies=[
+                               {"pmid": "999", "type": "cell", "finding": "f",
+                                "direction": "for"}])], "notes": ""}]
+    plan, tree, record = _check(tmp_path, intake("single_remedy", remedy="vitamin C with meals",
+                                                 nutrient="vitamin C"), steps)
+    lv = tree.levers[0]
+    assert lv.status == "researched" and [r["remedy"] for r in lv.remedies] == \
+        ["vitamin C with meals"]
+    assert lv.rejected[0]["remedy"] == "megadose"
+    assert "### Supported (human studies)" in tree.report and "PMID 1" in tree.report
+    assert "Lever: vitamin C with meals" in record[0]["user"]
+
+
+def test_tier_check():
+    from genestudy.investigate.synthesis import tier_issues
+    from genestudy.investigate.tree import Lever, Tree
+    tree = Tree("q", "c", Limits())
+    tree.levers = [Lever("L1", "fat", "", "", remedies=[
+        {"remedy": "palm oil", "tier": "supported"}, {"remedy": "olive oil", "tier": "may_help"}])]
+    report = ("## What may help\n### Root-cause remedies (supported or may help)\n"
+              "- Olive oil may help, supported by trials [L1]\n"
+              "### Less effective\n- Palm oil: mixed evidence [L1]\n## What we couldn't check\n")
+    assert tier_issues(tree, report) == [
+        "'palm oil' appears as less_effective but its checked tier is supported"]
 
 
 def test_lab_plan_puts_the_value_in_every_nodes_context(tmp_path):

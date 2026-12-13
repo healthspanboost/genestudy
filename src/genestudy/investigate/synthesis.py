@@ -75,7 +75,46 @@ def check(tree: Tree, report: str) -> list[str]:
     for section in ("Bottom line", "What may help", "What we couldn't check"):
         if not re.search(rf"^#+\s*{re.escape(section)}", report, re.M | re.I):
             issues.append(f"missing section: {section}")
-    return issues
+    return issues + tier_issues(tree, report)
+
+
+_TIER_WORDS = {"supported": "supported", "may help": "may_help",
+               "less effective": "less_effective", "dangerous": "dangerous",
+               "risky": "dangerous"}
+
+
+def _tiers_in(line: str, label_only: bool = False) -> set[str]:
+    """Tier words in a line; with `label_only`, only as a label: in brackets or bold, or
+    before a colon ("(supported)", "**may help**", "Dangerous:"), not in a sentence."""
+    low = line.lower()
+    pat = (r"(?:[(\[*]\s*{w}\b|\b{w}\s*(?:[)\]:]|\*\*))" if label_only else r"\b{w}\b")
+    return {t for w, t in _TIER_WORDS.items() if re.search(pat.format(w=w), low)}
+
+
+def tier_issues(tree: Tree, report: str) -> list[str]:
+    """Remedies shown under a tier other than their final one. A remedy's tier is read
+    from its own line if that names one, else from the latest heading or bold label
+    that does. Remedies named differently in the report aren't checked."""
+    m = re.search(r"^#+\s*What may help\s*$(.*?)(?=^## |\Z)", report, re.M | re.S | re.I)
+    if not m:
+        return []
+    final = {r["remedy"].lower(): r["tier"] for lv in tree.levers for r in lv.remedies
+             if r.get("remedy") and r.get("tier")}
+    issues, label = [], set()
+    for line in m.group(1).splitlines():
+        stripped = line.strip().lstrip("-* ").strip()
+        names = [n for n in final if n and n in line.lower()]
+        if not names and (line.lstrip().startswith("#") or stripped.startswith("**")
+                          or line.strip().startswith("**")):
+            if found := _tiers_in(line):
+                label = found
+            continue
+        for n in names:
+            shown = _tiers_in(line, label_only=True) or label
+            if shown and final[n] not in shown:
+                issues.append(f"'{n}' appears as {'/'.join(sorted(shown))} but its checked tier "
+                              f"is {final[n]}")
+    return sorted(set(issues))
 
 
 def bottom_line(report: str) -> str:

@@ -260,7 +260,7 @@ def _run(args: argparse.Namespace) -> None:
                 if plan.direct:
                     return None, answer_directly(plan, toolbox)
                 if summary:
-                    err(s.summary())
+                    err(s.summary(plan.check))
                 return inv.run_plan(toolbox, s, plan, reports, cache, usage)
 
             if args.cmd == "investigate":
@@ -270,7 +270,7 @@ def _run(args: argparse.Namespace) -> None:
                 plan = im.plan(toolbox, args.question)
                 while interactive:
                     if not plan.direct:
-                        err(s.summary())
+                        err(s.summary(plan.check))
                     action, text = confirm(plan, out=err)
                     if action == "quit":
                         return
@@ -296,7 +296,7 @@ def _run(args: argparse.Namespace) -> None:
                             p = im.plan(toolbox, intake.question,
                                         Intake(intake.question, intake.intents, k))
                             if not p.direct:
-                                err(s.summary())
+                                err(s.summary(p.check))
                             if confirm(p, out=err)[0] == "start":
                                 plan = p
                 return

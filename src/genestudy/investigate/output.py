@@ -39,7 +39,11 @@ def _money(u: dict) -> str:
 def report_md(tree: Tree) -> str:
     """The model's report with a header, links into tree.html, and run details."""
     models = ", ".join(f"{r}: {m or 'n/a'}" for r, m in tree.models.items())
-    head = [f"# {tree.condition}: root-cause investigation", "",
+    kind = {"nutrient_fit": "nutrient check", "single_remedy": "remedy check",
+            "trait_exposure": "investigation", "goal": "investigation",
+            "lab_result": "lab result investigation"}.get(
+        tree.seed.intent if tree.seed else "", "root-cause investigation")
+    head = [f"# {tree.condition}: {kind}", "",
             f"*Question:* {tree.question}  ",
             f"*Run:* {tree.started[:16].replace('T', ' ')} UTC · {models} · "
             f"cost {_money(tree.usage.get('total', {}))}  ",

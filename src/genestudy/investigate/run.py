@@ -46,18 +46,24 @@ class Setup:
     log: object = None
     show_data: bool = False
 
-    def summary(self) -> str:
+    def summary(self, check: bool = False) -> str:
+        """`check`: a remedy check (one remedy researched, no tree, no synthesis)."""
+        steps = ("intake", "intervention") if check else ("intake", *STEPS)
         lines = [f"Models (preset: {self.preset}):"]
-        for r in ("intake", *STEPS):
+        for r in steps:
             s = self.roles[r]
             lines.append(f"  {r:<12} {s.model:<20} -> {s.destination()}")
-        clouds = sorted({self.roles[r].destination() for r in STEPS if not self.roles[r].local})
+        clouds = sorted({self.roles[r].destination() for r in steps if not self.roles[r].local})
         l = self.limits
+        ceiling = f", cost ceiling ${l.max_cost:.2f}" if l.max_cost is not None else ""
         lines += [
-            f"Limits: depth {l.depth}, {l.nodes} nodes, {l.breadth} per node, {l.levers} levers"
-            + (f", cost ceiling ${l.max_cost:.2f}" if l.max_cost is not None else ""),
+            ("Limits: one remedy researched, " + f"{l.searches} PubMed searches" + ceiling
+             if check else
+             f"Limits: depth {l.depth}, {l.nodes} nodes, {l.breadth} per node, {l.levers} levers"
+             + ceiling),
             "Estimated cost: " + models.estimate_investigation(
-                self.roles, l.nodes, l.levers, l.max_cost),
+                self.roles, 0 if check else l.nodes, 1 if check else l.levers, l.max_cost,
+                synthesis=not check),
             "Sent: the condition, the biology being examined and your genotypes at the genes "
             "examined. Never your genome file."
             + (f" Recipients: {', '.join(clouds)}." if clouds else " Nothing leaves your machine."),
@@ -138,9 +144,7 @@ class IntakeModel:
         return plan
 
 
-def investigate(toolbox: Toolbox, s: Setup, condition: str, question: str | None,
-                reports_dir: Path, cache_dir: Path, seed: Seed | None = None,
-                intake_usage: Usage | None = None) -> tuple[Tree, dict[str, Path]]:
+def _investigation(toolbox: Toolbox, s: Setup, cache_dir: Path) -> Investigation:
     pubmed = None
     if s.pubmed:
         cache_dir.mkdir(parents=True, exist_ok=True)
@@ -152,8 +156,20 @@ def investigate(toolbox: Toolbox, s: Setup, condition: str, question: str | None
                         make_intervention=maker("intervention"),
                         make_synthesis=maker("synthesis"),
                         model_names={r: s.roles[r].model for r in STEPS})
+    return inv
+
+
+def investigate(toolbox: Toolbox, s: Setup, condition: str, question: str | None,
+                reports_dir: Path, cache_dir: Path, seed: Seed | None = None,
+                intake_usage: Usage | None = None) -> tuple[Tree, dict[str, Path]]:
+    inv = _investigation(toolbox, s, cache_dir)
     print(f"Investigating {condition}...", file=sys.stderr, flush=True)
     tree = inv.run(condition, question, seed)
+    return _finish(tree, s, intake_usage, reports_dir)
+
+
+def _finish(tree: Tree, s: Setup, intake_usage: Usage | None,
+            reports_dir: Path) -> tuple[Tree, dict[str, Path]]:
     if intake_usage is not None and intake_usage.calls:
         tree.models["intake"] = s.roles["intake"].model
         tree.usage["intake"] = _usage_dict(intake_usage)
@@ -166,8 +182,17 @@ def investigate(toolbox: Toolbox, s: Setup, condition: str, question: str | None
 
 def run_plan(toolbox: Toolbox, s: Setup, plan, reports_dir: Path, cache_dir: Path,
              usage: Usage | None = None) -> tuple[Tree, dict[str, Path]]:
-    """Run a confirmed plan that ends in a tree."""
+    """Run a confirmed plan that ends in a tree or a remedy check."""
     from ..intent.plan import seed
+    if plan.check:
+        from ..intent import check
+        inv = _investigation(toolbox, s, cache_dir)
+        print(f"Checking {plan.subject}...", file=sys.stderr, flush=True)
+        tree = check.run(inv, plan, toolbox)
+        tree.seed = Seed(intent=plan.run_as, root_type="molecule",
+                         traits=[t.name for t in plan.traits if t.picked],
+                         exposure=[t.name for t in plan.exposure if t.picked])
+        return _finish(tree, s, usage, reports_dir)
     return investigate(toolbox, s, plan.root, plan.intake.question, reports_dir, cache_dir,
                        seed(plan, toolbox), usage)
 
@@ -206,14 +231,21 @@ class ChatInvestigator:
             im = IntakeModel(self.s)
             self.plans[question] = (im.plan(self.toolbox, question), im)
         plan, im = self.plans[question]
-        if plan.direct:
-            return answer_directly(plan, self.toolbox)
+        if plan.direct:  # cheap and deterministic: answer now, with the terms used
+            if confirmed and (missing := plan.pick(terms or [])):
+                return f"Not among the terms found: {', '.join(missing)}.\n\n" + for_chat(plan)
+            text = answer_directly(plan, self.toolbox)
+            if plan.terms:
+                from ..intent.confirm import render
+                text += ("\n\nTerms used (starred); to use others, call again with "
+                         "confirmed=true and their names:\n" + render(plan))
+            return text
         if not confirmed:
             return for_chat(plan)
         if missing := plan.pick(terms or []):
             return f"Not among the terms found: {', '.join(missing)}.\n\n" + for_chat(plan)
         del self.plans[question]
-        print(self.s.summary(), file=sys.stderr, flush=True)
+        print(self.s.summary(plan.check), file=sys.stderr, flush=True)
         tree, paths = run_plan(self.toolbox, self.s, plan, self.reports, self.cache, im.usage)
         print(result_text(tree, paths), file=sys.stderr, flush=True)
         return (tree.report or "No report was written.") + \

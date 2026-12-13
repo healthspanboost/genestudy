@@ -143,3 +143,20 @@ def test_chat_can_start_an_investigation(tmp_path, monkeypatch, capsys):
     assert "Understood as: Why do I have this trait" in framing and "confirmed=true" in framing
     assert agent.provider.results[0][1].startswith("## Bottom line")
     assert "Investigating iron overload" in capsys.readouterr().err
+
+
+def test_remedy_check_command(tmp_path, monkeypatch, capsys):
+    tb = _toolbox(tmp_path)
+    monkeypatch.setattr(inv_run, "build", RoleModel)
+    monkeypatch.setattr(inv_run, "PubMed", lambda path: FakePubMed(path))
+    monkeypatch.setitem(INTAKE, "is tea safe for me?",
+                        intake("single_remedy", remedy="tea with meals", nutrient="tea"))
+    RoleModel.calls = []
+    cli.main(["investigate", "is tea safe for me?", "--db", str(tb.genome_db),
+              "--ref", str(tb.reference_db)])
+    out, err = capsys.readouterr()
+    assert "Checking: tea" in err and "Limits: one remedy researched" in err
+    assert set(RoleModel.calls) == {"intake", "suggest", "intervention"}
+    assert "Research on tea with meals: 1 supported" in out
+    report = next((tb.genome_db.parent / "reports").iterdir()) / "report.md"
+    assert report.read_text().startswith("# tea with meals: remedy check")
