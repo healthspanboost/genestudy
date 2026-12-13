@@ -29,6 +29,11 @@ question -> classify (intent + slots) -> resolve slots against database vocabula
 - **Confirmation**: before any run, show the framing and resolved terms; Enter starts,
   typing corrects; `--yes` skips. In chat, the agent confirms conversationally.
   (Replaces "runs without asking for confirmation".)
+- **Lab values** (intent 7): judged against `data/lab_ranges.tsv` (129 tests; clinical and
+  functional ranges by sex; loaded into reference.db and reloaded when the file changes;
+  sex inferred from Y-chromosome calls). Outside the clinical range marks the root
+  affected; outside only the functional range is a hint, never strong evidence. The
+  range on the person's own lab report takes precedence. Tool: `lab_range`.
 - **Mixed questions**: the classifier returns every intent it finds; the main one runs,
   the others are listed on the confirmation screen and offered after the run.
 

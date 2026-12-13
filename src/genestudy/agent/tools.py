@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
-from .. import cofactors, enzymes, files, match, pathways, reactions, regulation
+from .. import cofactors, enzymes, files, labs, match, pathways, reactions, regulation
 
 MAX_ROWS = 30
 
@@ -108,6 +108,17 @@ SPECS: list[dict[str, Any]] = [
                        "applies to (e.g. supplements only) and key cautions.",
         "parameters": _obj({"nutrient": {"type": "string", "description": "e.g. zinc, vitamin D"}},
                            ["nutrient"]),
+    },
+    {
+        "name": "lab_range",
+        "description": "Reference ranges for a blood or urine test: the clinical range (conventional "
+                       "lab range) and the functional range (narrower holistic range; not a medical "
+                       "standard), for the user's sex as inferred from their genome. Give a value "
+                       "to see where it falls. E.g. 'homocysteine', 'ApoB', 'ferritin', 'TSH'.",
+        "parameters": _obj({
+            "test": {"type": "string"},
+            "value": {"type": "number", "description": "Optional measured value, in the test's unit"},
+        }, ["test"]),
     },
     {
         "name": "data_sources",
@@ -351,6 +362,15 @@ class Toolbox:
             return (f"No official upper limit on file for {nutrient!r}. That is not evidence of "
                     "safety; check the NIH Office of Dietary Supplements fact sheet.")
         return f"{u.text()}\n{regulation.SOURCE_NOTE}"
+
+    def lab_range(self, test: str, value: float | None = None) -> str:
+        with labs.connect(self.reference_db) as c:
+            t = labs.find(c, test)
+            if t is None:
+                near = labs.candidates(c, test)
+                return (f"No lab test matches {test!r}."
+                        + (f" Similar: {', '.join(near)}." if near else ""))
+        return labs.describe(t, value, labs.genome_sex(self.genome_db))
 
     def data_sources(self) -> str:
         with self._conn() as c:

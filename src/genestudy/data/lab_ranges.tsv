@@ -1,0 +1,137 @@
+# Laboratory reference ranges for adults, compiled by the genestudy maintainers.
+# clinical = conventional laboratory reference range (medical perspective).
+# functional = narrower 'optimal' range from a holistic perspective. Functional ranges
+#   are not medical standards; genestudy treats a value outside them as a hint, never
+#   as strong evidence. Labs differ: the range printed on a lab report takes precedence.
+# Empty low or high = no limit on that side. 'expected' holds text results (e.g. Negative).
+# 'notes' records corrections made when converting from the original spreadsheet.
+test	aliases	panel	unit	male_clinical_low	male_clinical_high	male_functional_low	male_functional_high	female_clinical_low	female_clinical_high	female_functional_low	female_functional_high	expected	notes
+Fasting glucose	glucose; blood sugar; fasting blood glucose	Comprehensive metabolic panel	mg/dL	70	99	70	99	70	99	70	99		
+Blood urea nitrogen	BUN	Comprehensive metabolic panel	mg/dL	9	20	9	20	9	20	9	20		
+Creatinine	serum creatinine	Comprehensive metabolic panel	mg/dL	0.76	1.27	0.76	1.27	0.76	1.27	0.76	1.27		
+BUN/creatinine ratio		Comprehensive metabolic panel	ratio	9	20	9	20	9	20	9	20		
+Estimated glomerular filtration rate	eGFR	Comprehensive metabolic panel	mL/min/1.73m²	60		60		60		60			Changed: low 59 read as 'above 59'; set to 60 (60 or more)
+Globulin		Comprehensive metabolic panel	g/dL	2.1	3.7	2.1	3.7	2.1	3.7	2.1	3.7		
+Albumin/Globulin Ratio		Comprehensive metabolic panel	ratio	1.1	2.5	1.1	2.5	1.1	2.5	1.1	2.5		
+Cystatin C		Comprehensive metabolic panel	mg/L	0.5	1.2	0.5	1.2	0.5	1.2	0.5	1.2		
+Transferrin		Comprehensive metabolic panel	mg/dL	200	350	200	350	200	350	200	350		
+White Blood Cell Count	WBC; white blood cells; leukocytes	CBC with Differential and platelet	x10^3/µL	3.4	10.8	5	7	3.4	10.8	5	7		Changed: clinical range 3.0-3.3 looked like a typo; set to the common lab range 3.4-10.8 x10^3/µL
+Red Blood Cell Count	RBC	CBC with Differential and platelet	million cells/mcL	4.7	6.1	4.5	5.5	4.2	5.4	4	5		
+Hemoglobin	Hgb	CBC with Differential and platelet	grams/dL	13.8	17.2	13.5	15.5	12.1	15.1	12	14		
+Hematocrit	Hct	CBC with Differential and platelet	%	40.7	50.3	41	50	36.1	44.3	36	44		
+Mean Corpuscular Volume	MCV	CBC with Differential and platelet	femtoliters	80	100	80	92	80	100	80	92		
+Mean Corpuscular Hemoglobin	MCH	CBC with Differential and platelet	picograms/cell	27	31	27	31	27	31	27	31		
+Mean Corpuscular Hemoglobin Concentration	MCHC	CBC with Differential and platelet	grams/dL	32	36	32	36	32	36	32	36		
+Red Cell Distribution Width	RDW	CBC with Differential and platelet	%	11.5	14.5	11.5	14.5	11.5	14.5	11.5	14.5		
+Platelet Count		CBC with Differential and platelet	platelets/mcL	150000	450000	150000	350000	150000	450000	150000	350000		
+Mean Platelet Volume	MPV	CBC with Differential and platelet	femtoliters	7.5	11.5	7.5	11.5	7.5	11.5	7.5	11.5		
+Neutrophils		CBC with Differential and platelet	%	40	60	40	60	40	60	40	60		
+Lymphocytes		CBC with Differential and platelet	%	20	40	20	40	20	40	20	40		
+Monocytes		CBC with Differential and platelet	%	2	8	2	8	2	8	2	8		
+Eosinophils		CBC with Differential and platelet	%	1	4	1	4	1	4	1	4		
+Basophils		CBC with Differential and platelet	%	0.5	1	0.5	1	0.5	1	0.5	1		
+Total Cholesterol		Lipid Panel	mg/dL		200	150	200		200	150	200		
+LDL Cholesterol	LDL; LDL-C; low-density lipoprotein cholesterol	Lipid Panel	mg/dL		100	80	130		100	80	130		Note: functional high (130) is above the clinical high (100); kept as given
+HDL Cholesterol	HDL; HDL-C; high-density lipoprotein cholesterol	Lipid Panel	mg/dL	40		50	70	50		50	70		
+Triglycerides		Lipid Panel	mg/dL		150	50	100		150	50	100		
+VLDL Cholesterol	VLDL; very low-density lipoprotein cholesterol	Lipid Panel	mg/dL	5	30	5	30	5	30	5	30		
+Apolipoprotein A1	ApoA1	Lipid Panel	mg/dL	110	180	110	180	110	205	110	205		
+Apolipoprotein B	ApoB; apolipoprotein B-100	Lipid Panel	mg/dL	55	140	55	140	55	125	55	125		Changed: female functional high 140 was above the female clinical high 125; set to 125
+Lipoprotein(a)	Lp(a)	Lipid Panel	mg/dL		30		30		30		30		
+Small Dense LDL		Lipid Panel	mg/dL		30		30		30		30		
+LDL Particle Number		Lipid Panel	nmol/L		1000		1000		1000		1000		
+HDL Particle Number		Lipid Panel	µmol/L	25	35	25	35	25	35	25	35		
+Intermediate-Density Lipoprotein	IDL	Lipid Panel	mg/dL		20		20		20		20		
+Remnant Cholesterol		Lipid Panel	mg/dL		30		30		30		30		
+Non-HDL Cholesterol		Lipid Panel	mg/dL		130		130		130		130		
+Apolipoprotein B/Apolipoprotein A1 Ratio	ApoB/ApoA1 ratio	Lipid Panel	ratio		0.6		0.6		0.6		0.6		
+Thyroid Stimulating Hormone	TSH; thyrotropin	Thyroid function	mIU/L	0.4	4	0.5	2	0.4	4	0.5	2		
+Free Thyroxine	Free T4	Thyroid function	ng/dL	0.8	1.8	1	1.5	0.8	1.8	1	1.5		
+Total Thyroxine	Total T4	Thyroid function	mcg/dL	4.5	12	4.5	12	4.5	12	4.5	12		
+Free Triiodothyronine	Free T3	Thyroid function	pg/mL	2.3	4.2	3.2	4.2	2.3	4.2	3.2	4.2		
+Total Triiodothyronine	Total T3	Thyroid function	ng/dL	80	180	80	180	80	180	80	180		
+Reverse T3	rT3	Thyroid function	ng/dL	10	24	10	15	10	24	10	15		
+Thyroid Peroxidase Antibodies	TPOAb	Thyroid function	IU/mL		35		35		35		35		
+Thyroglobulin Antibodies	TgAb	Thyroid function	IU/mL		20		20		20		20		
+TSH Receptor Antibodies	TRAb	Thyroid function	IU/L		1.75		1.75		1.75		1.75		
+Thyroglobulin		Thyroid function	ng/mL		55		55		55		55		
+Calcitonin		Thyroid function	pg/mL		8.4		8.4		5		5		
+Urine color		Urinalysis										Yellow	
+Urine clarity		Urinalysis										Clear	
+Urine specific gravity		Urinalysis	ratio	1.005	1.03	1.005	1.03	1.005	1.03	1.005	1.03		
+Urine pH		Urinalysis	pH	4.5	8	4.5	8	4.5	8	4.5	8		
+Urine glucose		Urinalysis										Negative	
+Urine protein		Urinalysis										Negative	
+Urine ketones		Urinalysis										Negative	
+Urine blood		Urinalysis										Negative	
+Urine bilirubin		Urinalysis										Negative	
+Urine urobilinogen		Urinalysis	EU/dL	0.1	1	0.1	1	0.1	1	0.1	1		
+Urine nitrite		Urinalysis										Negative	
+Urine leukocyte esterase		Urinalysis										Negative	
+Urine red blood cells	RBCs	Urinalysis	/hpf	0	2	0	2	0	2	0	2		
+Urine white blood cells	WBCs	Urinalysis	/hpf	0	5	0	5	0	5	0	5		
+Urine casts		Urinalysis										None	
+Urine crystals		Urinalysis										None	
+Urine bacteria		Urinalysis										None to Few	
+Urine epithelial cells		Urinalysis										None to Few	
+Microalbumin		Urinalysis	mg/24h		30		30		30		30		Changed: low equalled high (30-30): now an upper limit of 30; unit mg/dL -> mg/24h
+Urine creatinine		Urinalysis	mg/24h	500	2000	500	2000	500	2000	500	2000		Changed: unit mg/dL -> mg/24h: these values are 24-hour urine amounts
+ACR		Urinalysis	mg/g		30		30		30		30		Changed: low equalled high (30-30): now an upper limit of 30 mg/g
+Urine osmolality		Urinalysis	mOsm/kg	300	900	300	900	300	900	300	900		
+Urine sodium		Urinalysis	mmol/24h	40	220	40	220	40	220	40	220		Changed: unit mmol/L -> mmol/24h: these values are 24-hour urine amounts
+Urine potassium		Urinalysis	mmol/24h	25	125	25	125	25	125	25	125		Changed: unit mmol/L -> mmol/24h: these values are 24-hour urine amounts
+Urine chloride		Urinalysis	mmol/24h	110	250	110	250	110	250	110	250		Changed: unit mmol/L -> mmol/24h: these values are 24-hour urine amounts
+Urine calcium		Urinalysis	mg/24h		250		250		250		250		Changed: low equalled high (250-250): now an upper limit of 250; unit mg/dL -> mg/24h
+Urine phosphorus		Urinalysis	mg/24h	400	1300	400	1300	400	1300	400	1300		Changed: values 2.5-4.5 mg/dL were the serum phosphorus range; set to the 24-hour urine range 400-1300 mg/24h
+Urine uric acid		Urinalysis	mg/24h	250	750	250	750	250	750	250	750		Changed: unit mg/dL -> mg/24h: these values are 24-hour urine amounts
+Alanine Aminotransferase	ALT; Alanine Transaminase; SGPT	Comprehensive metabolic panel; Liver function tests	IU/L	7	56	7	25	7	56	7	25		The metabolic panel section listed different values: 7 56 7 56 7 56 7 56 (male clinical low/high, male functional, female clinical, female functional); this row's values kept
+Aspartate Aminotransferase	AST; SGOT	Comprehensive metabolic panel; Liver function tests	IU/L	10	40	10	30	10	40	10	30		The metabolic panel section listed different values: 10 40 10 40 10 40 10 40 (male clinical low/high, male functional, female clinical, female functional); this row's values kept
+Alkaline Phosphatase	ALP	Comprehensive metabolic panel; Liver function tests	IU/L	44	147	44	115	44	147	44	115		The metabolic panel section listed different values: 44 147 44 147 44 147 44 147 (male clinical low/high, male functional, female clinical, female functional); this row's values kept
+Total Bilirubin		Comprehensive metabolic panel; Liver function tests	mg/dL	0.1	1.2	0.1	1	0.1	1.2	0.1	1		The metabolic panel section listed different values: 0.1 1.2 0.1 1.2 0.1 1.2 0.1 1.2 (male clinical low/high, male functional, female clinical, female functional); this row's values kept
+Direct Bilirubin		Liver function tests	mg/dL	0	0.4	0	0.3	0	0.4	0	0.3		
+Albumin		Comprehensive metabolic panel; Liver function tests	g/dL	3.5	5	4	5	3.5	5	4	5		The metabolic panel section listed different values: 3.8 4.9 4 5 3.8 4.9 4 5 (male clinical low/high, male functional, female clinical, female functional); this row's values kept
+Total Protein		Comprehensive metabolic panel; Liver function tests	g/dL	6	8.3	6.5	8	6	8.3	6.5	8		The metabolic panel section listed different values: 6 8.5 6.9 7.4 6 8.5 6.9 7.4 (male clinical low/high, male functional, female clinical, female functional); this row's values kept
+Gamma-Glutamyl Transferase	GGT; gamma-GT	Liver function tests	IU/L	9	48	10	35	8	35	10	30		
+Lactate Dehydrogenase	LDH	Liver function tests	IU/L	140	280	140	220	140	280	140	220		
+Prothrombin Time	PT	Liver function tests	seconds	11	13.5	11	13	11	13.5	11	13		
+International Normalized Ratio	INR	Liver function tests	ratio	0.8	1.2	0.8	1.1	0.8	1.2	0.8	1.1		
+5'-Nucleotidase	5'-NT	Liver function tests	IU/L	0	10		7	0	10		7		
+Serum Ammonia		Liver function tests	µmol/L	15	45	15	35	15	45	15	35		
+Alpha-Fetoprotein	AFP	Liver function tests	ng/mL		10		10		10		10		Changed: female clinical value was in the low column; moved to high (an upper limit)
+Ceruloplasmin		Liver function tests	mg/dL	20	60	20	50	20	60	20	50		
+Anti-Mitochondrial Antibodies	AMA	Liver function tests	titre									clinical: below 1:40; functional: below 1:20	Changed: titres had been converted to clock times by Excel; restored as text
+Anti-Smooth Muscle Antibodies	ASMA	Liver function tests	titre									clinical: below 1:40; functional: below 1:20	Changed: titres had been converted to clock times by Excel; restored as text
+Sodium	Na	Comprehensive metabolic panel; Electrolyte panel	mmol/L	135	145	135	142	135	145	135	142		The metabolic panel section listed different values: 135 145 135 140 135 145 135 140 (male clinical low/high, male functional, female clinical, female functional); this row's values kept
+Potassium	K	Comprehensive metabolic panel; Electrolyte panel	mmol/L	3.5	5.1	4	4.5	3.5	5.1	4	4.5		
+Chloride	Cl	Comprehensive metabolic panel; Electrolyte panel	mmol/L	98	107	100	106	98	107	100	106		
+Carbon Dioxide	CO2	Comprehensive metabolic panel; Electrolyte panel	mmol/L	23	29	24	28	23	29	24	28		The metabolic panel section listed different values: 23 29 22 27 23 29 22 27 (male clinical low/high, male functional, female clinical, female functional); this row's values kept
+Bicarbonate	HCO3	Electrolyte panel	mmol/L	22	28	22	26	22	28	22	26		
+Calcium	Ca	Comprehensive metabolic panel; Electrolyte panel	mg/dL	8.6	10.2	9	10	8.6	10.2	9	10		The metabolic panel section listed different values: 8.6 10.2 9.2 10.1 8.6 10.2 9.2 10.1 (male clinical low/high, male functional, female clinical, female functional); this row's values kept
+Magnesium	Mg; serum magnesium	Electrolyte panel	mg/dL	1.7	2.2	2	2.5	1.7	2.2	2	2.5		Note: functional high (2.5) is above the clinical high (2.2); kept as given
+Phosphorus	P	Electrolyte panel	mg/dL	2.5	4.5	3	4	2.5	4.5	3	4		
+Anion Gap		Electrolyte panel	mEq/L	3	11	3	10	3	11	3	10		
+Lactate		Electrolyte panel	mmol/L	0.5	2.2	0.5	1.5	0.5	2.2	0.5	1.5		
+C-Reactive Protein	CRP	Inflammation markers	mg/L		3	0	1		3	0	1		
+Erythrocyte Sedimentation Rate	ESR	Inflammation markers	mm/hr	0	15	0	10	0	20	0	10		
+High-Sensitivity C-Reactive Protein	hs-CRP; hsCRP	Inflammation markers	mg/L	0	1	0	1	0	1	0	1		
+Fibrinogen		Inflammation markers	mg/dL	200	400	200	300	200	400	200	300		
+Ferritin	serum ferritin	Inflammation markers	ng/mL	24	336	50	150	11	307	50	150		
+Interleukin-6	IL-6	Inflammation markers	pg/mL		5		5		5		5		Changed: female clinical value was in the low column; moved to high (an upper limit)
+Tumor Necrosis Factor Alpha	TNF-α	Inflammation markers	pg/mL		8.1		5		8.1		5		Changed: female clinical value was in the low column; moved to high (an upper limit)
+Procalcitonin		Inflammation markers	ng/mL		0.5		0.15		0.5		0.15		Changed: female clinical value was in the low column; moved to high (an upper limit)
+Hemoglobin A1c	HbA1c; A1c; glycated hemoglobin	Other tests	%	4.5	5.7	4.5	5.5	4.5	5.7	4.5	5.5		Changed: female clinical low was empty; set to 4.5 as for males
+Vitamin D	25-hydroxyvitamin D; 25(OH)D; vitamin D3	Other tests	ng/mL	30	100	50	80	30	100	50	80		
+Vitamin B12	cobalamin; B12	Other tests	pg/mL	200	900	500	900	200	900	500	900		
+Folate	folic acid; vitamin B9	Other tests	ng/mL	2.7	17	15	30	2.7	17	15	30		
+Serum Iron	iron	Other tests	mcg/dL	60	170	85	130	60	170	85	130		
+Total Iron-Binding Capacity	TIBC	Other tests	mcg/dL	240	450	250	350	240	450	250	350		
+Homocysteine	Hcy	Other tests	µmol/L	4	15	5	8	4	15	5	8		Changed: values taken from an unnamed row in the source sheet; this row held ferritin's values (24 336 30 400 11 307 20 150)
+Parathyroid Hormone	PTH	Other tests	pg/mL	10	65	20	40	10	65	20	40		
+PSA	prostate-specific antigen	Other tests	ng/mL		4		4						Changed: female values removed (PSA applies to men)
+Cortisol		Other tests	µg/dL	6	23	10	20	6	23	10	20		
+DHEA-S		Other tests	mcg/dL	80	560	280	560	35	430	65	380		
+Total Testosterone	testosterone	Other tests	ng/dL	300	1000	500	1000	15	70	15	70		
+Fasting Insulin	insulin	Other tests	µIU/mL	2	26	2	6	2	25	2	6		
+Amylase		Other tests	U/L	30	110	30	110	30	110	30	110		
+Lipase		Other tests	U/L	0	160	10	60	0	160	10	60		
+Tissue Transglutaminase Antibodies		Other tests	U/mL		4		4		4		4		

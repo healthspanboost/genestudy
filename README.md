@@ -156,8 +156,11 @@ How to cite: [GWAS Catalog](https://www.ebi.ac.uk/gwas/docs/about),
 [UniProt](https://www.uniprot.org/help/publications),
 CollecTRI (Müller-Dott et al., *Nucleic Acids Research* 2023, [repository](https://github.com/saezlab/CollecTRI)).
 
-Two small tables are curated in this repository (`src/genestudy/data/`) and welcome
-corrections: **nutrient-sensing regulators** (each row cites a review by PMID) and
+Three tables are curated in this repository (`src/genestudy/data/`) and welcome
+corrections: **lab reference ranges** for 129 blood and urine tests, compiled by the
+maintainers, with a clinical range (conventional lab range) and a functional range (a
+narrower holistic range; not a medical standard) for each sex; **nutrient-sensing
+regulators** (each row cites a review by PMID); and
 **safe upper intake limits** (Institute of Medicine / National Academies Dietary
 Reference Intakes for adults, as summarised by the
 [NIH Office of Dietary Supplements](https://ods.od.nih.gov/HealthInformation/nutrientrecommendations.aspx)).
