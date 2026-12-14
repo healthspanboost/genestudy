@@ -62,6 +62,11 @@ Next: decide which findings to fix first, or close the review.
   average (direction, effect size, allele frequency), typical genotypes not seeded,
   neighbours merged, non-coding names dropped, a guaranteed mix of raising and
   lowering genes. See "Seeding" in investigate-design.md.
+- Genes cut from the search whose variants an examined node read anyway (here APOE
+  and PCSK9, read at the root) are given to the report writer as "variants read,
+  gene not explored", not as unchecked; the writer may quote those variants. Seed
+  genes now carry their rsids. Was finding 12: the report quoted the APOE variants
+  (real data, read at the root) yet listed APOE as unchecked.
 
 ## Open findings (not yet fixed)
 
@@ -96,10 +101,8 @@ Next: decide which findings to fix first, or close the review.
     2 were duplicates (PPARA n12, NR1H3 n31) and 1 was a diet node (Omega-3).
     PPARG, proposed by the root, waited from round 1 at score 13 and was never
     examined; "Saturated fat intake" never got a turn.
-12. The report states an APOE genotype pattern (and uses it to favour a remedy),
-    sourced only from lever research: APOE was never examined as a node, and the
-    same report lists APOE under "What we couldn't check". Genotype claims in the
-    report should come only from examined nodes.
+12. Fixed (see above). Was: the report quoted APOE variants yet listed APOE under
+    "What we couldn't check".
 13. The report answers "eat less ghee" rather than "how to eat ghee" (amount,
     frequency, what to pair it with); the levers that could answer that were not
     researched.

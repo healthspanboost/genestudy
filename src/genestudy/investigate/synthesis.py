@@ -37,7 +37,28 @@ def compact(tree: Tree) -> dict:
     pruned and already-visited ones as names grouped by reason; levers not researched
     as names only. The full record stays in tree.json and tree.html."""
     nodes, skipped, visited = [], {}, []
+    # Variants an examined node read, so a gene cut from the search whose variants were
+    # read anyway is reported as such, not as unchecked.
+    read: dict[str, list[str]] = {}
     for n in tree.nodes.values():
+        if n.status not in (PENDING, PRUNED, VISITED):
+            for e in n.genome_evidence:
+                if e.get("rsid") and n.id not in read.setdefault(e["rsid"], []):
+                    read[e["rsid"]].append(n.id)
+    gene_rsids = tree.seed.gene_rsids if tree.seed else {}
+
+    def read_note(name: str) -> str | None:
+        rs = [r for r in gene_rsids.get(name, []) if r in read]
+        if not rs:
+            return None
+        where = sorted({i for r in rs for i in read[r]}, key=lambda i: int(i[1:]))
+        return f"{', '.join(rs)} read at {', '.join(f'[{i}]' for i in where)}"
+
+    read_only: list[str] = []
+    for n in tree.nodes.values():
+        if n.status == PRUNED and (note := read_note(n.name)):
+            read_only.append(f"{n.name} [{n.id}]: {note}")
+            continue
         if n.status == PRUNED:
             reason = n.prune_reason.split(" (")[0]
             skipped.setdefault(reason, []).append(f"{n.name} [{n.id}, under {n.parent}]")
@@ -67,9 +88,18 @@ def compact(tree: Tree) -> dict:
                        "rejected": lv.rejected})
     out = {"nodes": nodes, "not_examined": skipped, "already_visited": visited,
            "levers": levers, "levers_not_researched": other}
-    if tree.seed and tree.seed.other_genes:
-        out["more_genes_with_your_risk_alleles"] = {
-            "count": len(tree.seed.other_genes), "first": tree.seed.other_genes[:15]}
+    others = []
+    for g in tree.seed.other_genes if tree.seed else []:
+        if (n := tree.find(g)) and n.status not in (PENDING, PRUNED, VISITED):
+            continue  # reached and examined by another path
+        if note := read_note(g):
+            read_only.append(f"{g}: {note}")
+        else:
+            others.append(g)
+    if read_only:
+        out["variants_read_gene_not_explored"] = read_only
+    if others:
+        out["more_genes_with_your_risk_alleles"] = {"count": len(others), "first": others[:15]}
     return out
 
 

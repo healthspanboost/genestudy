@@ -283,6 +283,7 @@ class Investigation:
         keep = 2 * self.limits.seeds
         chosen = self.seed_mix(tree.seed.children, self.limits.seeds)
         ordered = chosen + [c for c in tree.seed.children if c not in chosen]
+        tree.seed.gene_rsids.update({c["name"]: c["rsids"] for c in ordered if c.get("rsids")})
         tree.seed.other_genes = [c["name"] for c in ordered[keep:]] + \
             [g for g in tree.seed.other_genes if g not in {c["name"] for c in ordered}]
         tree.seed.children = ordered[:keep]

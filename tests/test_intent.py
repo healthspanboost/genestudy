@@ -132,6 +132,7 @@ def test_gene_children_rank_by_shift_and_merge_neighbours():
         ("LPA", "lowers"), ("HMGCR", "raises"), ("CETP / HERPUD1", "raises")]
     assert "shift +0.066 vs average" in kids[1]["reason"]  # PCSK9 typical, Y_RNA non-coding
     assert "shift -0.080" in kids[0]["reason"]
+    assert [k["rsids"] for k in kids] == [["rs4"], ["rs2"], ["rs3"]]
     kids = pl.gene_children(hits, [], {"HMGCR"}, coding=None)
     assert kids[0]["name"] == "HMGCR" and any(k["name"] == "Y_RNA" for k in kids)
 
@@ -320,3 +321,24 @@ def test_seed_cap_and_compact_tree(tmp_path):
     assert any(x.startswith("G1 [") for x in c["not_examined"]["seed limit"])
     assert c["not_examined"]["unverified lead"][0].startswith("lead [")
     assert all("path" not in n and n["status"] != "pruned" for n in c["nodes"])
+
+
+def test_gene_cut_from_search_but_variants_read_is_not_reported_unchecked(tmp_path):
+    """A seed gene pruned (or only listed) but whose variants an examined node read goes
+    to its own group in the synthesis input, not under "not examined"."""
+    from genestudy.investigate import synthesis
+    from genestudy.investigate.tree import Seed
+    tb = _toolbox(tmp_path)
+    kids = [dict(name=f"G{i}", genes=[f"G{i}"], source="GWAS Catalog: your variants",
+                 rsids=[f"rs10{i}"]) for i in range(6)]
+    root = answer([child("G5", genes=["G5"])])  # G5 also reached by another path
+    root["genome_evidence"] = [{"rsid": r, "genotype": "AG", "copies": "1", "label": "weak",
+                                "reason": "r"} for r in ("rs101", "rs104")]
+    inv = Investigation(tb, lambda: FakeModel({"c": [root], "G5": [answer()]}, {}), Limits(seeds=1, max_cost=None))
+    tree = inv.run("c", "q", Seed(children=kids, genome_text="x"))
+    c = synthesis.compact(tree)
+    read = c["variants_read_gene_not_explored"]
+    assert any(x.startswith("G1 [") and "rs101 read at [n0]" in x for x in read)  # pruned node
+    assert "G4: rs104 read at [n0]" in read                                          # listed only
+    assert not any(x.startswith("G1 [") for x in c["not_examined"].get("seed limit", []))
+    assert c["more_genes_with_your_risk_alleles"] == {"count": 2, "first": ["G2", "G3"]}

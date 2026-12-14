@@ -201,6 +201,8 @@ def gene_children(hits: list[dict], clinvar: list[match.ClinVarMatch],
         d = None if not v else "raises" if v["direction"] > 0 else "lowers"
         out.append(dict(
             name=" / ".join(genes), type="gene", genes=genes, direction=d,
+            rsids=sorted({r for g in genes for r in by.get(g, [])}
+                         | {c.rsid for g in genes for c in cv.get(g, [])}),
             shift=v["shift"] if v else None,
             relation=(f"your variants {d} " if d else "carries your variants for ")
             + (", ".join(traits[:2]) or "this condition"),

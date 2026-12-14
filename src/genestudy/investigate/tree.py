@@ -93,6 +93,9 @@ class Seed:
     genome_text: str = ""     # the root's genome evidence, looked up by code
     children: list[dict] = field(default_factory=list)    # verified gene children, ranked
     other_genes: list[str] = field(default_factory=list)  # more such genes, not made nodes
+    # The person's variants behind each seed gene (child name -> rsids), for every
+    # candidate, so the report can tell "variants read, gene not explored" from unchecked.
+    gene_rsids: dict[str, list[str]] = field(default_factory=dict)
     context: list[str] = field(default_factory=list)      # lines shown at every node
     words: list[str] = field(default_factory=list)        # for trait relevance at genes
 

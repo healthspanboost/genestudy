@@ -211,7 +211,10 @@ Examined nodes carry their parent's id: follow parents to rebuild each chain.
 Nodes that were not examined are listed by name, grouped by the reason (limits,
 unverified leads); levers not researched likewise; genes with the person's risk
 alleles that were not examined are counted. Mention these only in the gaps section,
-briefly, by group.
+briefly, by group. Genes under "variants_read_gene_not_explored" are different: an
+examined node read the person's variants for them (cite that node), but the gene's
+own biology was not explored. Never list them as unchecked; you may quote those
+variants, and in the gaps section say only that the gene was not explored further.
 
 Your reader is an informed layperson: curious and capable, without a biology
 background. Use plain language. Explain each technical term the first time it appears
