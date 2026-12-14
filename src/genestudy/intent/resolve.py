@@ -91,16 +91,17 @@ def trait_hits(conn: sqlite3.Connection, traits: list[str]) -> list[dict]:
         return []
     marks = ",".join("?" * len(traits))
     out = []
-    for rsid, gt, risk, mapped, gene, p, or_beta, pmid, ci in conn.execute(f"""
+    for rsid, gt, risk, mapped, gene, p, or_beta, pmid, ci, freq in conn.execute(f"""
             SELECT a.rsid, g.genotype, a.risk_allele, a.mapped_trait, a.gene, a.p_value,
-                   a.or_beta, a.pubmed_id, a.ci_text
+                   a.or_beta, a.pubmed_id, a.ci_text, a.risk_allele_freq
             FROM ref.gwas_associations a JOIN genotypes g ON g.rsid = a.rsid
             WHERE a.mapped_trait IN ({marks}) AND (a.p_value IS NULL OR a.p_value <= ?)
               AND g.genotype IS NOT NULL AND g.genotype NOT IN ('', '--')
             ORDER BY a.p_value""", (*traits, MAX_P)):
         copies, note = match.count_copies(gt, risk)
         out.append(dict(rsid=rsid, genotype=gt, risk_allele=risk, copies=copies, note=note,
-                        trait=mapped, gene=gene, p=p, or_beta=or_beta, pmid=pmid, ci=ci))
+                        trait=mapped, gene=gene, p=p, or_beta=or_beta, pmid=pmid, ci=ci,
+                        freq=freq if freq and 0 < freq < 1 else None))
     return out
 
 

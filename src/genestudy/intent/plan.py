@@ -2,7 +2,6 @@
 answer it and what the run starts from; the person confirms before anything long runs."""
 from __future__ import annotations
 
-import math
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
@@ -11,7 +10,7 @@ from .. import match
 from ..agent.tools import Toolbox
 from ..investigate.tree import Seed
 from ..pathways import split_genes
-from . import resolve
+from . import resolve, shift
 from .classify import Intake, Intent
 from .resolve import LabReading, Suggester, Term
 
@@ -148,48 +147,88 @@ def _p(p: float | None) -> str:
 
 
 def gene_children(hits: list[dict], clinvar: list[match.ClinVarMatch],
-                  exposure_genes: set[str]) -> list[dict]:
-    """Genes where the person carries a risk allele for a confirmed trait (or a notable
-    ClinVar variant for a confirmed condition), best first: ClinVar, then genes the
-    exposure also touches, then risk copies carried, then the strongest p-value."""
-    by: dict[str, list[dict]] = defaultdict(list)
-    for h in hits:
-        if h["copies"] == 0:
+                  exposure_genes: set[str], coding: set[str] | None = None) -> list[dict]:
+    """Genes where the person's variants for a confirmed trait move them away from the
+    population average (see shift.py), or with a notable ClinVar variant for a confirmed
+    condition. Order: ClinVar, then genes the exposure also touches, then the largest
+    shift either way. Each child says whether it raises or lowers the trait, so the
+    engine can seed a mix. Neighbouring genes that share their best variant are merged;
+    non-coding names are dropped when `coding` (protein-coding symbols) is given."""
+    snps = shift.per_snp(hits)
+    by: dict[str, list[str]] = defaultdict(list)
+    for rsid, v in snps.items():
+        if v["direction"] is None:
             continue
-        for gene in split_genes(h["gene"]):
-            by[gene].append(h)
+        if v["shift"] is not None and abs(v["shift"]) < shift.MIN_SHIFT:
+            continue  # typical genotype
+        for gene in split_genes(v["hits"][0]["gene"]):
+            if coding is None or gene in coding:
+                by[gene].append(rsid)
     cv: dict[str, list[match.ClinVarMatch]] = defaultdict(list)
     for v in clinvar:
         for gene in split_genes(v.gene):
             cv[gene].append(v)
 
-    def score(gene: str) -> tuple:
-        hs = by.get(gene, [])
-        best = min((h["p"] or 1e-300 for h in hs if h["p"] is not None), default=1.0)
-        copies = sum(h["copies"] or 0 for h in {h["rsid"]: h for h in hs}.values())
-        return (not cv.get(gene), gene not in exposure_genes, -copies, math.log10(best), gene)
+    def best(gene: str) -> str | None:
+        rs = by.get(gene) or []
+        return max(rs, key=lambda r: (snps[r]["shift"] is not None,
+                                      abs(snps[r]["shift"] or 0)), default=None)
+
+    groups: dict[str, list[str]] = defaultdict(list)  # best variant -> genes sharing it
+    for gene in sorted(set(by) | set(cv)):
+        groups[best(gene) if not cv.get(gene) else f"clinvar:{gene}"].append(gene)
+
+    def score(key: str) -> tuple:
+        genes = groups[key]
+        v = snps.get(key)
+        size_ = abs(v["shift"]) if v and v["shift"] is not None else -1
+        return (not any(cv.get(g) for g in genes), not (set(genes) & exposure_genes),
+                -size_, ",".join(genes))
 
     out = []
-    for gene in sorted(set(by) | set(cv), key=score):
-        reasons = [f"{v.rsid} {v.genotype}: ClinVar {v.significance} ({_first(v.conditions)})"
-                   for v in cv.get(gene, [])[:2]]
-        seen = set()
-        for h in by.get(gene, []):
-            if h["rsid"] in seen or len(seen) >= 2:
-                continue
-            seen.add(h["rsid"])
-            copies = {None: "? risk copies", 1: "1 risk copy"}.get(h["copies"],
-                                                                   f"{h['copies']} risk copies")
-            reasons.append(f"{h['rsid']} {h['genotype']}: {copies} for "
-                           f"{h['trait']} (p={_p(h['p'])})")
-        traits = sorted({h["trait"] for h in by.get(gene, [])})
+    for key in sorted(groups, key=score):
+        genes = groups[key]
+        v = snps.get(key)
+        reasons = [f"{c.rsid} {c.genotype}: ClinVar {c.significance} ({_first(c.conditions)})"
+                   for g in genes for c in cv.get(g, [])[:2]]
+        if v:
+            reasons.append(_snp_line(key, v))
+            for r in sorted(set(by[genes[0]]) - {key},
+                            key=lambda r: -abs(snps[r]["shift"] or 0))[:1]:
+                reasons.append(_snp_line(r, snps[r]))
+        traits = sorted({h["trait"] for g in genes for r in by.get(g, [])
+                         for h in snps[r]["hits"]})
+        d = None if not v else "raises" if v["direction"] > 0 else "lowers"
         out.append(dict(
-            name=gene, type="gene", genes=[gene],
-            relation="carries your variants for " + (", ".join(traits[:2]) or "this condition"),
-            source="ClinVar: your variants" if cv.get(gene) else "GWAS Catalog: your variants",
+            name=" / ".join(genes), type="gene", genes=genes, direction=d,
+            shift=v["shift"] if v else None,
+            relation=(f"your variants {d} " if d else "carries your variants for ")
+            + (", ".join(traits[:2]) or "this condition"),
+            source="ClinVar: your variants" if any(cv.get(g) for g in genes)
+            else "GWAS Catalog: your variants",
             reason="; ".join(reasons)
-            + ("; also in the exposure's metabolism" if gene in exposure_genes else "")))
+            + ("; also in the exposure's metabolism" if set(genes) & exposure_genes else "")))
     return out
+
+
+def _snp_line(rsid: str, v: dict) -> str:
+    h = next((h for h in v["hits"] if h.get("freq") is not None), v["hits"][0])
+    d = "raises" if v["direction"] > 0 else "lowers"
+    size_ = f"shift {v['shift']:+.3f} vs average" if v["shift"] is not None \
+        else "size not comparable"
+    common = f"; {h['freq']:.0%} of people carry {h['risk_allele']}" if h.get("freq") else ""
+    return (f"{rsid} {h['genotype']}: your genotype {d} {h['trait']} ({size_}{common}; "
+            f"p={_p(h['p'])})")
+
+
+def _coding(conn) -> set[str] | None:
+    """Protein-coding gene symbols, if the genes table is loaded."""
+    try:
+        got = {r[0] for r in conn.execute(
+            "SELECT symbol FROM ref.genes WHERE gene_type = 'protein-coding'")}
+    except Exception:
+        return None
+    return got or None
 
 
 def _first(conds: str | None) -> str:
@@ -200,18 +239,26 @@ def genome_text(hits: list[dict], clinvar: list[match.ClinVarMatch], traits: lis
                 conditions: list[str]) -> str:
     """The root's genome evidence: the person's variants for the confirmed terms."""
     lines = [f"Confirmed GWAS traits: {'; '.join(traits) or 'none'}",
-             "GWAS (genome-wide significant; copies = risk alleles the person has):",
-             "rsid | genotype | risk_allele | copies | trait | gene | or_beta | p | pmid | note"]
+             "GWAS (genome-wide significant; copies = copies of the effect allele the person "
+             "has; vs average = whether their genotype raises or lowers the trait compared "
+             "with an average person, and by how much: SD units or ln OR, ~0 = typical):",
+             "rsid | genotype | effect_allele | copies | allele_freq | trait | gene | effect | "
+             "vs average | p | pmid | note"]
     seen = set()
     for h in hits:
         if (h["rsid"], h["trait"]) in seen:
             continue
         seen.add((h["rsid"], h["trait"]))
+        d, sh = shift.of_hit(h)
+        vs = "?" if d is None and sh is None else "typical" if not d or (
+            sh is not None and abs(sh) < shift.MIN_SHIFT) else \
+            f"{'raises' if d > 0 else 'lowers'}" + (f" {sh:+.3f}" if sh is not None else "")
         lines.append(" | ".join(str(x) for x in (
             h["rsid"], h["genotype"], h["risk_allele"] or "?",
-            "?" if h["copies"] is None else h["copies"], h["trait"], h["gene"] or "",
-            h["or_beta"] if h["or_beta"] is not None else "", _p(h["p"]), h["pmid"] or "",
-            h["note"] or "")))
+            "?" if h["copies"] is None else h["copies"],
+            f"{h['freq']:.2f}" if h.get("freq") else "?", h["trait"], h["gene"] or "",
+            f"{h['or_beta']:g} {h.get('ci') or ''}".strip() if h["or_beta"] is not None else "",
+            vs, _p(h["p"]), h["pmid"] or "", h["note"] or "")))
         if len(seen) >= 40:
             lines.append(f"... {len({(x['rsid'], x['trait']) for x in hits}) - 40} more")
             break
@@ -240,6 +287,7 @@ def seed(plan: Plan, toolbox: Toolbox) -> Seed:
     exposure = [t for t in plan.exposure if t.picked]
     conn = resolve._connect(toolbox.genome_db, toolbox.reference_db)
     hits = resolve.trait_hits(conn, traits)
+    shift.fill_frequencies(conn, hits)
     clinvar = _clinvar_for(toolbox, conditions)
     context, ex_genes = [], set()
     if exposure:
@@ -262,7 +310,8 @@ def seed(plan: Plan, toolbox: Toolbox) -> Seed:
                 root_type="process" if plan.run_as == "goal" else "condition",
                 traits=traits, conditions=conditions, exposure=[t.name for t in exposure],
                 genome_text=genome_text(hits, clinvar, traits, conditions),
-                children=gene_children(hits, clinvar, ex_genes), context=context,
+                children=gene_children(hits, clinvar, ex_genes, _coding(conn)),
+                context=context,
                 words=sorted(set(words)))
 
 

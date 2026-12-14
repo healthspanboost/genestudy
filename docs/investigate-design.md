@@ -64,10 +64,20 @@ checks flag tiers that differ from the code-final ones.
   slot and of each classifier search term; short words match whole words only ("ApoB"
   is not "APOBEC"). Exact, then phrase, then most-studied first. The best term per
   query is preselected.
-- **Seeding**: genes where the person carries at least one risk allele for a confirmed
-  trait (or a notable ClinVar variant for a confirmed condition) become verified
-  children of the root, ranked: ClinVar, genes the exposure also touches, risk copies,
-  p-value. The best `seeds` are expanded (quick 3, standard 4, deep 6) on top of the
+- **Seeding**: genes whose variants for a confirmed trait move the person away from
+  the population average (or with a notable ClinVar variant for a confirmed
+  condition) become verified children of the root. Per variant, code computes
+  *direction x effect size x (copies carried - 2 x allele frequency)* from the
+  catalog's "unit increase/decrease" or odds ratio, effect size (SD units or ln OR
+  only) and frequency (filled from other entries for the same SNP when missing).
+  So GG where 98% are GG is "typical" (shift under 0.02) and doesn't seed, however
+  strong the variant. Each gene counts its strongest variant; neighbouring genes
+  sharing it are merged ("CETP / HERPUD1"); non-coding names are dropped. Order:
+  ClinVar, then genes the exposure also touches, then the largest shift either way.
+  The seeds examined are a guaranteed mix: a third (at least one) that *lower* the
+  trait, the rest that raise it (quick 2+1, standard 3+1, deep 4+2). Replaces the
+  first version, which summed effect-allele copies, ignored direction and frequency,
+  and ranked PCSK9 8th on a variant the person carried in its common form. The best `seeds` are expanded (quick 3, standard 4, deep 6) on top of the
   model's own children (breadth); a model child for an already-seeded gene is marked
   already visited. The root's genome evidence is the person's variants for the
   confirmed terms, not a free-text search.

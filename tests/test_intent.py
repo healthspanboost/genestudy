@@ -101,17 +101,48 @@ def test_root_cause_plan_seeds_genes_from_the_persons_variants(tmp_path):
     assert seed.children[0]["source"] == "GWAS Catalog: your variants"
 
 
-def test_gene_children_order():
-    hits = [dict(rsid="rs1", genotype="AG", risk_allele="A", copies=1, note=None, trait="t",
-                 gene="AAA", p=1e-50, or_beta=None, pmid=None),
-            dict(rsid="rs2", genotype="AA", risk_allele="A", copies=2, note=None, trait="t",
-                 gene="BBB", p=1e-9, or_beta=None, pmid=None),
-            dict(rsid="rs3", genotype="GG", risk_allele="A", copies=0, note=None, trait="t",
-                 gene="CCC", p=1e-90, or_beta=None, pmid=None)]
-    order = [c["name"] for c in pl.gene_children(hits, [], set())]
-    assert order == ["BBB", "AAA"]  # more risk copies first; no copies: not seeded
-    order = [c["name"] for c in pl.gene_children(hits, [], {"AAA"})]
-    assert order == ["AAA", "BBB"]  # also touched by the exposure
+def _hit(rsid, gene, gt, allele, copies, freq, beta, ci, p=1e-20):
+    return dict(rsid=rsid, genotype=gt, risk_allele=allele, copies=copies, note=None,
+                trait="ApoB", gene=gene, p=p, or_beta=beta, pmid=None, ci=ci, freq=freq)
+
+
+def test_shift_from_average():
+    from genestudy.intent import shift
+    # Typical: GG where G is 98% (rs11591147-like) -> tiny shift, however strong.
+    d, sh = shift.of_hit(_hit("rs1", "PCSK9", "GG", "G", 2, 0.98, 0.35, "[0.33-0.36] unit increase"))
+    assert d == 1 and abs(sh) < shift.MIN_SHIFT
+    # Two copies of a lowering allele carried by 60%: lowers, clearly.
+    d, sh = shift.of_hit(_hit("rs2", "HMGCR", "TT", "T", 2, 0.6, 0.055, "[0.05-0.06] unit decrease"))
+    assert d == -1 and round(sh, 3) == -0.044
+    # No copies of a raising allele: below average.
+    assert shift.of_hit(_hit("rs3", "X", "CC", "T", 0, 0.5, 0.1, "[0.1] unit increase"))[0] == -1
+    assert shift.direction("[1.1-1.3]", 1.2) == 1 and shift.size("[1.1-1.3]", 1.2) > 0
+    assert shift.size("[1-2] mg/dl increase", 3.0) is None
+    assert shift.of_hit(_hit("rs4", "X", "AG", "A", None, 0.5, 0.1, "unit increase")) == (None, None)
+
+
+def test_gene_children_rank_by_shift_and_merge_neighbours():
+    hits = [_hit("rs1", "PCSK9", "GG", "G", 2, 0.98, 0.35, "[0.3] unit increase"),
+            _hit("rs2", "HMGCR", "CC", "T", 0, 0.6, 0.055, "[0.05] unit decrease"),
+            _hit("rs3", "CETP - HERPUD1", "CC", "C", 2, 0.3, 0.04, "[0.04] unit increase"),
+            _hit("rs4", "LPA", "AA", "A", 2, 0.2, 0.05, "[0.05] unit decrease"),
+            _hit("rs5", "Y_RNA", "AA", "A", 2, 0.1, 0.2, "[0.2] unit increase")]
+    kids = pl.gene_children(hits, [], set(), coding={"PCSK9", "HMGCR", "CETP", "HERPUD1", "LPA"})
+    assert [(k["name"], k["direction"]) for k in kids] == [
+        ("LPA", "lowers"), ("HMGCR", "raises"), ("CETP / HERPUD1", "raises")]
+    assert "shift +0.066 vs average" in kids[1]["reason"]  # PCSK9 typical, Y_RNA non-coding
+    assert "shift -0.080" in kids[0]["reason"]
+    kids = pl.gene_children(hits, [], {"HMGCR"}, coding=None)
+    assert kids[0]["name"] == "HMGCR" and any(k["name"] == "Y_RNA" for k in kids)
+
+
+def test_seed_mix():
+    kids = [{"name": n, "direction": d} for n, d in
+            [("A", "raises"), ("B", "raises"), ("C", "raises"), ("D", "lowers"), ("E", "lowers")]]
+    mix = lambda n: [c["name"] for c in Investigation.seed_mix(kids, n)]  # noqa: E731
+    assert mix(3) == ["A", "B", "D"] and mix(4) == ["A", "B", "C", "D"]
+    assert mix(6) == ["A", "B", "C", "D", "E"]  # short: filled from what exists
+    assert [c["name"] for c in Investigation.seed_mix(kids[:2], 3)] == ["A", "B"]
 
 
 def test_risk_check_is_a_code_summary(tmp_path):

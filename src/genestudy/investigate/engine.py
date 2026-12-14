@@ -262,6 +262,18 @@ class Investigation:
                 queued.append(tree.add(**kw))
         return queued
 
+    @staticmethod
+    def seed_mix(children: list[dict], n: int) -> list[dict]:
+        """The seeds to examine: a guaranteed mix of genes that lower the trait (a third,
+        at least one) and the rest (raise it, or ClinVar), each side in its own order.
+        A side that runs short is filled from the other."""
+        low = [c for c in children if c.get("direction") == "lowers"]
+        rest = [c for c in children if c.get("direction") != "lowers"]
+        pick = low[:max(1, n // 3) if n > 1 else 0]
+        pick += rest[:n - len(pick)]
+        pick += [c for c in low if c not in pick][:n - len(pick)]
+        return sorted(pick, key=children.index)
+
     def _add_seeded(self, tree: Tree, root: Node) -> list[Node]:
         """Gene children found by code in the person's variants for the confirmed terms.
         Verified by construction; the best `limits.seeds` are expanded, the rest pruned."""
@@ -269,9 +281,11 @@ class Investigation:
         # Runners-up (one seed limit's worth) stay visible as pruned nodes; genes beyond
         # that are only listed, so a trait with hundreds of hits doesn't flood the tree.
         keep = 2 * self.limits.seeds
-        tree.seed.other_genes = [c["name"] for c in tree.seed.children[keep:]] + \
-            [g for g in tree.seed.other_genes if g not in {c["name"] for c in tree.seed.children}]
-        tree.seed.children = tree.seed.children[:keep]
+        chosen = self.seed_mix(tree.seed.children, self.limits.seeds)
+        ordered = chosen + [c for c in tree.seed.children if c not in chosen]
+        tree.seed.other_genes = [c["name"] for c in ordered[keep:]] + \
+            [g for g in tree.seed.other_genes if g not in {c["name"] for c in ordered}]
+        tree.seed.children = ordered[:keep]
         for i, c in enumerate(tree.seed.children, 1):
             kw = dict(name=c["name"], type=c.get("type", "gene"), depth=1, parent=root.id,
                       seeded=True,
