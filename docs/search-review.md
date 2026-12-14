@@ -23,8 +23,17 @@ owner after each step. No background runs.
 4. **Round 1** (APOB, CETP, HMGCR, PPARA; PPARG queued 5th, left for round 2): all
    four judged actionable; 21 children proposed (5 queued, 5 no data, 8 pruned,
    3 already visited). See findings 8-10.
+5. **Round 2** (PPARA duplicate n12, NR1H3, NPC1L1, HNF4A; 5 others wait): the
+   duplicate repeated PPARA's answer and all its children were already visited; the
+   15-node limit was reached (PPARD, FOXO1, FOXA2 pruned); HNF4A shows finding 8
+   again. See finding 11.
 
-Next: step 5, round 2 of the replay.
+   Reading later rounds: the original run never examined NR1H3 or NPC1L1, so the
+   replay has no answer for them ("NOT IN RECORDING"). From round 2 the current code
+   orders the search differently from the recorded run, so later rounds show what
+   the code would queue, not what the model would have said.
+
+Next: step 6, round 3 of the replay.
 
 ## Fixed during the review
 
@@ -60,3 +69,5 @@ Next: step 5, round 2 of the replay.
    NR1H3, SREBF1, SREBF2 each appear twice under different names.
 10. The breadth limit (2 children per node) pruned "Saturated fat intake", the node
     closest to the question (ghee), because it ranked 4th under APOB.
+11. The 15-node limit is reached by round 2, with duplicates and no-data nodes using
+    the budget before diet nodes (Omega-3, saturated fat) are examined.
