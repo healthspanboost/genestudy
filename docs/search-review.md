@@ -24,14 +24,20 @@ owner after each step. No background runs.
    four judged actionable; 21 children proposed (5 queued, 5 no data, 8 pruned,
    3 already visited). See findings 8-10.
 5. **Round 2** (PPARA duplicate n12, NR1H3, NPC1L1, HNF4A; 5 others wait): the
-   duplicate repeated PPARA's answer and all its children were already visited; the
-   15-node limit was reached (PPARD, FOXO1, FOXA2 pruned); HNF4A shows finding 8
-   again. See finding 11.
+   duplicate repeated PPARA's answer and all its children were already visited;
+   HNF4A shows finding 8 again. See finding 11.
 
    Reading later rounds: the original run never examined NR1H3 or NPC1L1, so the
    replay has no answer for them ("NOT IN RECORDING"). From round 2 the current code
    orders the search differently from the recorded run, so later rounds show what
    the code would queue, not what the model would have said.
+   In `--round N` output, each child's status is its status at the end of the run,
+   not in that round (e.g. FOXO1, queued in round 2, shows "pruned node limit" from
+   round 4).
+
+7. **Round 4** (FADS2, ELOVL2, both not in recording): 15 nodes examined (root + 4 +
+   4 + 4 + 2), the run's limit, so the search stops; FOXO1 and FOXA2 pruned, PPARD
+   and PPARG left in the queue (round 5 examines nothing). See finding 11.
 
 6. **Round 3** (SREBF1, SREBF2, Omega-3, NR1H3 duplicate): SREBF1 and NR1H3 not in
    recording; SREBF2 no data (no lipid signal); Omega-3, the first diet node
@@ -40,7 +46,7 @@ owner after each step. No background runs.
    occurs only when variants are labelled strong. FADS2/ELOVL2 children show no data
    only because the original run pruned them.
 
-Next: step 7, round 4 of the replay.
+Next: step 8 (remedy research and synthesis), or close the review.
 
 ## Fixed during the review
 
@@ -78,5 +84,7 @@ Next: step 7, round 4 of the replay.
     closest to the question (ghee), because it ranked 4th under APOB. The first diet
     node examined (round 3) was Omega-3, a general ApoB lever that says nothing about
     how to eat ghee.
-11. The 15-node limit is reached by round 2, with duplicates and no-data nodes using
-    the budget before diet nodes (Omega-3, saturated fat) are examined.
+11. The 15-node budget ran out in round 4. Of the 14 nodes examined after the root,
+    2 were duplicates (PPARA n12, NR1H3 n31) and 1 was a diet node (Omega-3).
+    PPARG, proposed by the root, waited from round 1 at score 13 and was never
+    examined; "Saturated fat intake" never got a turn.
