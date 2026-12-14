@@ -46,7 +46,13 @@ owner after each step. No background runs.
    occurs only when variants are labelled strong. FADS2/ELOVL2 children show no data
    only because the original run pruned them.
 
-Next: step 8 (remedy research and synthesis), or close the review.
+8. **Lever research and report** (read from the recorded run; the replay skips
+   both): 3 of 39 levers researched, all from the root (fat swap to unsaturated
+   oils, omega-3, endurance exercise). The report's advice is sound (no ghee trial;
+   use sparingly, unsaturated oils as main fat, apoB test before and after 8-12
+   weeks). See findings 12-13; omega-3 and exercise add to findings 2 and 10.
+
+Next: decide which findings to fix first, or close the review.
 
 ## Fixed during the review
 
@@ -63,7 +69,8 @@ Next: step 8 (remedy research and synthesis), or close the review.
    not saved in tree.json, so a run can't be audited from its start.
 2. PubMed queries are free text from the model; nothing keeps them to diet,
    supplements and lifestyle (this run searched a prescription drug and an
-   unapproved research compound).
+   unapproved research compound); the omega-3 remedy in the report rests on
+   prescription EPA trials at 4 g/day).
 3. A regulator code found in the nutrient-sensor table (SREBF2) was dropped as an
    "unverified lead" because the model didn't re-check it with a tool.
 4. The model never sees which genes code has queued, so it can't avoid duplicates
@@ -83,8 +90,16 @@ Next: step 8 (remedy research and synthesis), or close the review.
 10. The breadth limit (2 children per node) pruned "Saturated fat intake", the node
     closest to the question (ghee), because it ranked 4th under APOB. The first diet
     node examined (round 3) was Omega-3, a general ApoB lever that says nothing about
-    how to eat ghee.
+    how to eat ghee. Two of the three researched remedies (omega-3, exercise) are
+    likewise general ApoB levers, not ghee levers.
 11. The 15-node budget ran out in round 4. Of the 14 nodes examined after the root,
     2 were duplicates (PPARA n12, NR1H3 n31) and 1 was a diet node (Omega-3).
     PPARG, proposed by the root, waited from round 1 at score 13 and was never
     examined; "Saturated fat intake" never got a turn.
+12. The report states an APOE genotype pattern (and uses it to favour a remedy),
+    sourced only from lever research: APOE was never examined as a node, and the
+    same report lists APOE under "What we couldn't check". Genotype claims in the
+    report should come only from examined nodes.
+13. The report answers "eat less ghee" rather than "how to eat ghee" (amount,
+    frequency, what to pair it with); the levers that could answer that were not
+    researched.
