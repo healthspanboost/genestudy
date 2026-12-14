@@ -20,8 +20,11 @@ owner after each step. No background runs.
 3. **Root node** (model): looked up palmitate metabolism, APOB regulators (PPARs
    repress APOB), one PubMed search read by titles only; flagged 3 levers; proposed
    APOB, PPARA, PPARG, palmitate processing, SREBF2 (unverified).
+4. **Round 1** (APOB, CETP, HMGCR, PPARA; PPARG queued 5th, left for round 2): all
+   four judged actionable; 21 children proposed (5 queued, 5 no data, 8 pruned,
+   3 already visited). See findings 8-10.
 
-Next: step 4, round 1 of the replay (APOB, CETP, HMGCR, PPARA in parallel).
+Next: step 5, round 2 of the replay.
 
 ## Fixed during the review
 
@@ -49,3 +52,11 @@ Next: step 4, round 1 of the replay (APOB, CETP, HMGCR, PPARA in parallel).
    dietary cholesterol); only 3 researched. Needs merging before research.
 7. The ClinVar condition matched for a measurement trait was a rare disease; consider
    skipping ClinVar conditions for measurement traits.
+8. "Affected" is set by code whenever the model labels any variant strong or direct
+   evidence, even when the model's own reasoning says the effect is unknown (all four
+   round 1 nodes; CETP had no ApoB finding at all).
+9. Duplicate detection matches exact names only (case and punctuation ignored), so
+   "PPARA (fatty acid-activated repressor of APOB)" was queued again beside PPARA, and
+   NR1H3, SREBF1, SREBF2 each appear twice under different names.
+10. The breadth limit (2 children per node) pruned "Saturated fat intake", the node
+    closest to the question (ghee), because it ranked 4th under APOB.
