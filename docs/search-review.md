@@ -33,7 +33,14 @@ owner after each step. No background runs.
    orders the search differently from the recorded run, so later rounds show what
    the code would queue, not what the model would have said.
 
-Next: step 6, round 3 of the replay.
+6. **Round 3** (SREBF1, SREBF2, Omega-3, NR1H3 duplicate): SREBF1 and NR1H3 not in
+   recording; SREBF2 no data (no lipid signal); Omega-3, the first diet node
+   examined, actionable (FADS2/ELOVL2 variants lower synthesis; dietary EPA/DHA
+   bypasses it). "Affected" stayed "no data" here, matching the model, so finding 8
+   occurs only when variants are labelled strong. FADS2/ELOVL2 children show no data
+   only because the original run pruned them.
+
+Next: step 7, round 4 of the replay.
 
 ## Fixed during the review
 
@@ -68,6 +75,8 @@ Next: step 6, round 3 of the replay.
    "PPARA (fatty acid-activated repressor of APOB)" was queued again beside PPARA, and
    NR1H3, SREBF1, SREBF2 each appear twice under different names.
 10. The breadth limit (2 children per node) pruned "Saturated fat intake", the node
-    closest to the question (ghee), because it ranked 4th under APOB.
+    closest to the question (ghee), because it ranked 4th under APOB. The first diet
+    node examined (round 3) was Omega-3, a general ApoB lever that says nothing about
+    how to eat ghee.
 11. The 15-node limit is reached by round 2, with duplicates and no-data nodes using
     the budget before diet nodes (Omega-3, saturated fat) are examined.
